@@ -1,0 +1,28 @@
+{
+ "model": "gemini-helium",
+ "max_tokens": 65536,
+ "effort": "high",
+ "elapsed_s": 147.0,
+ "ttft_s": 17.3,
+ "usage": {
+  "promptTokenCount": 177,
+  "candidatesTokenCount": 38653,
+  "totalTokenCount": 42244,
+  "promptTokensDetails": [
+   {
+    "modality": "TEXT",
+    "tokenCount": 177
+   }
+  ],
+  "candidatesTokensDetails": [
+   {
+    "modality": "TEXT",
+    "tokenCount": 38653
+   }
+  ],
+  "thoughtsTokenCount": 3414,
+  "serviceTier": "standard",
+  "stop_reason": "STOP"
+ },
+ "chars": 107476
+}

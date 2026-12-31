@@ -1,0 +1,1997 @@
+`ゲーム` → `コンシューマーゲーム` → `任天堂スイッチ` → `マリオカートワールド` のように、**マクロ（L1）からミクロ（L4）までシームレスにドリルダウンしながら多面的にX発話データを分析できるダッシュボードのモック**を、単一HTMLファイルで作成しました。
+
+以下をそのまま `.html` ファイル（例：`x_game_analytics_dashboard.html`）として保存し、ブラウザで開くと動作します（Tailwind CSS・Chart.jsをCDNから読み込むため、オンライン環境で開いてください）。
+
+```html
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>X Pulse Analytics | ゲーム発話トピック分析ダッシュボード（モック）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#1e1b4b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+    .glass-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 1rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .glass-card:hover {
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+    }
+    .fade-in {
+      animation: fadeIn 0.28s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .thin-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .tree-item.active {
+      background-color: #eef2ff;
+      color: #4338ca;
+      font-weight: 600;
+    }
+    mark.hl {
+      background: #e0e7ff;
+      color: #3730a3;
+      padding: 0 3px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+    .badge-l1 { background: #ede9fe; color: #5b21b6; }
+    .badge-l2 { background: #e0e7ff; color: #3730a3; }
+    .badge-l3 { background: #dbeafe; color: #1e40af; }
+    .badge-l4 { background: #dcfce7; color: #166534; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-lg hover:bg-slate-100 text-slate-600" aria-label="階層メニューを開く">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">X Pulse Analytics</h1>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">DEMO / ダミーデータ</span>
+            </div>
+            <p class="text-[11px] text-slate-500 truncate">マルチ粒度・ゲーム発話トピック＆インサイト分析</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <!-- Quick Jump Example -->
+        <button id="jumpExampleBtn" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+          例：マリオカートワールドへ
+        </button>
+
+        <!-- Period Selector -->
+        <div class="inline-flex bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs font-medium" role="group" aria-label="期間選択">
+          <button data-days="7" class="period-btn px-2.5 py-1 rounded-md transition text-slate-600 hover:text-slate-900">7日</button>
+          <button data-days="14" class="period-btn px-2.5 py-1 rounded-md transition text-slate-600 hover:text-slate-900">14日</button>
+          <button data-days="30" class="period-btn px-2.5 py-1 rounded-md transition bg-white text-slate-900 shadow-sm">30日</button>
+        </div>
+
+        <!-- Export CSV -->
+        <button id="exportCsvBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 transition" title="現在の絞り込みポストをCSVで書き出し">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/></svg>
+          <span class="hidden sm:inline">CSV</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="flex-1 max-w-[1600px] w-full mx-auto flex relative">
+    <!-- Left Sidebar (Hierarchy Explorer) -->
+    <aside id="sidebar" class="fixed lg:sticky top-16 left-0 z-20 h-[calc(100vh-4rem)] w-72 bg-white border-r border-slate-200 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col shrink-0">
+      <div class="p-4 border-b border-slate-100">
+        <div class="flex items-center justify-between mb-1">
+          <h2 class="text-xs font-bold text-slate-500 uppercase tracking-wider">分析粒度ツリー</h2>
+          <button id="closeSidebarBtn" class="lg:hidden p-1 text-slate-400 hover:text-slate-700">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <p class="text-[11px] text-slate-400">マクロ(L1)〜ミクロ(L4)を自在に移動</p>
+        <div class="mt-2.5 flex flex-wrap gap-1 text-[10px] font-semibold">
+          <span class="px-1.5 py-0.5 rounded badge-l1">L1 業界</span>
+          <span class="px-1.5 py-0.5 rounded badge-l2">L2 カテゴリ</span>
+          <span class="px-1.5 py-0.5 rounded badge-l3">L3 領域/機種</span>
+          <span class="px-1.5 py-0.5 rounded badge-l4">L4 タイトル</span>
+        </div>
+      </div>
+      <nav id="hierarchyTree" class="flex-1 overflow-y-auto thin-scroll p-3 space-y-0.5 text-sm"></nav>
+      <div class="p-3 border-t border-slate-100 bg-slate-50/70 text-[11px] text-slate-500">
+        <div class="flex justify-between">
+          <span>サンプル収録ポスト数</span>
+          <span id="sidebarTotalPosts" class="font-semibold text-slate-700">-</span>
+        </div>
+        <div class="flex justify-between mt-1">
+          <span>推定発話スケール</span>
+          <span class="font-semibold text-slate-700">×80 倍換算</span>
+        </div>
+      </div>
+    </aside>
+    <div id="sidebarOverlay" class="fixed inset-0 bg-slate-900/30 z-10 hidden lg:hidden"></div>
+
+    <!-- Main Content -->
+    <main class="flex-1 min-w-0 px-4 sm:px-6 py-6 space-y-6">
+
+      <!-- Breadcrumb & Current Node Hero -->
+      <section class="glass-card p-5 fade-in" id="heroSection">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div class="space-y-2 min-w-0">
+            <!-- Breadcrumb -->
+            <nav id="breadcrumbNav" class="flex flex-wrap items-center gap-1.5 text-xs"></nav>
+            <!-- Title -->
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span id="nodeLevelBadge" class="px-2 py-0.5 rounded-md text-[11px] font-bold"></span>
+              <h2 id="nodeTitle" class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight"></h2>
+              <span id="nodeShareBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600"></span>
+            </div>
+            <p id="nodeDescription" class="text-sm text-slate-600 max-w-3xl"></p>
+          </div>
+          <!-- Active Filters Chip Area -->
+          <div class="flex flex-col items-start lg:items-end gap-2 shrink-0">
+            <div class="text-[11px] text-slate-400">集計対象：<span id="dateRangeLabel" class="font-medium text-slate-600"></span></div>
+            <div id="activeFilterChips" class="flex flex-wrap items-center gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Drilldown / Sibling Navigation Cards -->
+        <div class="mt-5 pt-4 border-t border-slate-100">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 id="drillSectionTitle" class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5"></h3>
+            <span class="text-[11px] text-slate-400">カードをクリックして粒度を切り替え</span>
+          </div>
+          <div id="drillCards" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- KPI Cards -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" id="kpiGrid"></section>
+
+      <!-- Charts Row 1: Trend + Sentiment/Hourly -->
+      <section class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+        <!-- Time Series Chart -->
+        <div class="glass-card p-5 xl:col-span-2 flex flex-col">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">発話量の推移</h3>
+              <p id="trendSubtitle" class="text-xs text-slate-500 mt-0.5">グラフ上の日付をクリックすると下部のポストを該当日に絞り込めます</p>
+            </div>
+            <div class="inline-flex bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs font-medium self-start">
+              <button data-mode="sentiment" class="trend-mode-btn px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition">感情別推移</button>
+              <button data-mode="breakdown" class="trend-mode-btn px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition" id="trendBreakdownBtn">サブ比較</button>
+            </div>
+          </div>
+          <div class="relative h-72 w-full">
+            <canvas id="trendChart"></canvas>
+          </div>
+          <!-- Spike Events Strip -->
+          <div id="spikeEventsBar" class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs"></div>
+        </div>
+
+        <!-- Sentiment & Time Distribution -->
+        <div class="glass-card p-5 flex flex-col">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">感情極性・発話ピーク</h3>
+              <p class="text-xs text-slate-500 mt-0.5">トーン構成比と時間帯分布</p>
+            </div>
+            <div class="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px] font-medium">
+              <button data-mode="donut" class="right-chart-btn px-2 py-1 rounded-md bg-white text-slate-900 shadow-sm">感情比</button>
+              <button data-mode="hourly" class="right-chart-btn px-2 py-1 rounded-md text-slate-600">時間帯</button>
+            </div>
+          </div>
+          <div class="relative h-56 w-full flex items-center justify-center">
+            <canvas id="rightSideChart"></canvas>
+          </div>
+          <div id="sentimentLegendDetails" class="mt-4 pt-3 border-t border-slate-100 space-y-2 text-xs"></div>
+        </div>
+      </section>
+
+      <!-- Charts Row 2: Share / Topic Matrix + Interactive Topic Clusters -->
+      <section class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        <!-- Share / Topic Sentiment Stacked Bar -->
+        <div class="glass-card p-5 flex flex-col">
+          <div class="mb-4">
+            <h3 id="compositionTitle" class="text-sm font-bold text-slate-900">トピック別センチメント構造</h3>
+            <p id="compositionSubtitle" class="text-xs text-slate-500 mt-0.5">各トピック・カテゴリに対するポジティブ／中立／ネガティブの比率</p>
+          </div>
+          <div class="relative h-72 w-full">
+            <canvas id="compositionChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Topic Tags & Co-occurring Keywords -->
+        <div class="glass-card p-5 flex flex-col">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">主要発話トピック・共起キーワード</h3>
+              <p class="text-xs text-slate-500 mt-0.5">クリックすると該当トピックのXポスト一覧へ絞り込み</p>
+            </div>
+            <div class="flex items-center gap-2 text-[10px] font-medium text-slate-500 shrink-0">
+              <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></i>好意</span>
+              <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-slate-400 inline-block"></i>議論</span>
+              <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-rose-500 inline-block"></i>懸念</span>
+            </div>
+          </div>
+          <div id="topicClusterGrid" class="flex-1 overflow-y-auto thin-scroll pr-1 space-y-2.5 max-h-[300px]"></div>
+        </div>
+      </section>
+
+      <!-- Multi-faceted Insights Section -->
+      <section class="glass-card p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">多面的インサイト・示唆サマリー</h3>
+              <p class="text-xs text-slate-500">「<span id="insightTargetName" class="font-semibold text-slate-700"></span>」の粒度から抽出されたトレンド要因・生活者心理・改善ヒント</p>
+            </div>
+          </div>
+          <span class="text-[11px] px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-medium self-start">構造化インサイト（モック分析）</span>
+        </div>
+        <div id="insightsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4"></div>
+      </section>
+
+      <!-- X Posts Feed -->
+      <section class="glass-card p-5" id="postsSection">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-4">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              代表的なXポスト（エビデンスデータ）
+              <span id="postCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700"></span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">インサイトやグラフの背景となる投稿を確認できます（全件架空のダミーデータ）</p>
+          </div>
+          <!-- Filters -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative">
+              <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+              <input id="searchInput" type="text" placeholder="本文・ハッシュタグ検索..." class="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white w-52" />
+            </div>
+            <div class="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-xs font-medium">
+              <button data-sent="all" class="sent-filter-btn px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm">すべて</button>
+              <button data-sent="positive" class="sent-filter-btn px-2.5 py-1 rounded-md text-emerald-700 hover:bg-white/60">好意</button>
+              <button data-sent="neutral" class="sent-filter-btn px-2.5 py-1 rounded-md text-slate-600 hover:bg-white/60">中立</button>
+              <button data-sent="negative" class="sent-filter-btn px-2.5 py-1 rounded-md text-rose-700 hover:bg-white/60">懸念</button>
+            </div>
+            <select id="sortSelect" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="engagement">エンゲージメント順</option>
+              <option value="newest">最新順</option>
+              <option value="likes">いいね数順</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="postsList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+        <div id="postsEmpty" class="hidden py-12 text-center text-sm text-slate-500">
+          条件に一致するポストがありません。フィルタを解除してお試しください。
+        </div>
+        <div class="mt-4 flex justify-center">
+          <button id="loadMoreBtn" class="hidden px-5 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            さらに表示
+          </button>
+        </div>
+      </section>
+
+      <footer class="text-center text-[11px] text-slate-400 py-4">
+        ※ 本ダッシュボードの数値・アカウント名・投稿内容は分析UI検証用に自動生成された架空のダミーデータです。実際のX上の統計・意見を示すものではありません。
+      </footer>
+    </main>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg"></div>
+
+  <script>
+    // =========================================================================
+    // 1. Seeded PRNG (deterministic dummy data)
+    // =========================================================================
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function() {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    const rng = mulberry32(20250605);
+    const rand = (min, max) => min + rng() * (max - min);
+    const randInt = (min, max) => Math.floor(rand(min, max + 1));
+    const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Generate 30 calendar days ending today
+    const TOTAL_DAYS = 30;
+    const TODAY = new Date();
+    TODAY.setHours(0, 0, 0, 0);
+    const DATES = Array.from({ length: TOTAL_DAYS }, (_, i) => {
+      const d = new Date(TODAY);
+      d.setDate(TODAY.getDate() - (TOTAL_DAYS - 1 - i));
+      return d;
+    });
+    const fmtDateKey = (d) => {
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${d.getFullYear()}-${m}-${day}`;
+    };
+    const fmtMD = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
+    const DATE_KEYS = DATES.map(fmtDateKey);
+    const SCALE_FACTOR = 80; // Multiply sample counts to reflect realistic X volume
+
+    // =========================================================================
+    // 2. Hierarchy Definition (L1 -> L2 -> L3 -> L4)
+    // =========================================================================
+    const NODES = {
+      // L1
+      game: {
+        id: 'game', parentId: null, level: 1, name: 'ゲーム', color: '#4f46e5',
+        description: 'コンシューマー・スマホ・PC/eスポーツを横断したゲーム業界全体のX発話トレンド。新ハード/大型タイトル発表、ソシャゲのガチャ更新、大会観戦の3軸が盛り上がりを牽引しています。',
+        insights: [
+          { type: 'trend', title: 'コンシューマー発の大型話題が市場全体を牽引', metric: '全体シェア上位', body: '任天堂スイッチ関連とPS5大型タイトルの情報解禁・発売サイクルが重なり、週末を中心に発話量が大幅伸長。他カテゴリユーザーを巻き込んだ波及が発生。', topic: '' },
+          { type: 'insight', title: '「ながら遊び」と「深い体験」の二極化', metric: 'クロス消費傾向', body: '通勤中のポケポケ等の短時間プレイ報告と、休日夜間の大型RPG/マルチプレイ没入ポストが同じ層から発信されており、シーン別使い分けが定着。', topic: '' },
+          { type: 'risk', title: '価格・課金・最適化へのシビアな視線', metric: '懸念言及の主因', body: 'ソフト/ハード価格上昇やガチャのインフレ、PC版の最適化不足に対する不満がカテゴリ共通の火種。機能面だけでなく「納得感」の設計が重要。', topic: '' },
+          { type: 'action', title: 'SNS拡散を前提とした体験設計と透明性', metric: '施策示唆', body: '「神引き」「奇跡の逆転」など短尺クリップやスクショで語りたくなる瞬間づくりと、パッチ/不具合時の迅速なロードマップ開示が好意度維持の鍵。', topic: '' }
+        ]
+      },
+
+      // L2
+      consumer: {
+        id: 'consumer', parentId: 'game', level: 2, name: 'コンシューマーゲーム', color: '#6366f1',
+        description: '家庭用ゲーム機（任天堂スイッチ系・PS5等）を軸とした発話カテゴリ。話題の新作タイトルへの期待・感想と、ハードの価格・性能・互換性をめぐる議論が活発です。',
+        insights: [
+          { type: 'trend', title: '任天堂スイッチ関連の話題集中が顕著', metric: 'L2内で過半占拠', body: 'マリオカートワールドをはじめとするファミリー＆オンライン定番IPへの言及が急増。先行体験・新機能情報がリポスト中心に大きく拡散。', topic: '' },
+          { type: 'insight', title: '「みんなで遊ぶ」社会的価値の再評価', metric: 'マルチ関連言及↑', body: '画面分割・フレンド通話・オンライン多人数対戦など、リアルの友人や家族とのコミュニケーション媒介としてコンシューマー機を選ぶ動機が鮮明。', topic: '' },
+          { type: 'risk', title: '価格帯と抽選・品薄ストレス', metric: 'ネガティブ比率上位', body: 'ソフト価格や本体購入ハードルに対する戸惑いが議論の的に。「買いたいのに買えない」「内容に見合うか見極めたい」という待機層が一定数存在。', topic: '' },
+          { type: 'action', title: '試遊・体験レポによる「価格の納得感」醸成', metric: '施策示唆', body: 'スペック表よりも「新モードでどれだけ笑えたか」「ロード短縮でどう快適か」を示す実プレイ動画のSNS発信が購入障壁の緩和に有効。', topic: '' }
+        ]
+      },
+      mobile: {
+        id: 'mobile', parentId: 'game', level: 2, name: 'スマホ・ソシャゲ', color: '#0ea5e9',
+        description: 'スマートフォン向けゲーム（RPGガチャ系、カジュアル・カード対戦系）の発話群。アップデート周期と連動した鋭いスパイクが特徴です。',
+        insights: [
+          { type: 'trend', title: 'ガチャ・パック更新日に発話が瞬発的に急騰', metric: 'スパイク集中型', body: '新キャラ実装やパック開封報告がタイムラインを埋め尽くす典型的なイベント駆動型。ストーリー更新日の感想ツリーもエンゲージメントが高い。', topic: '' },
+          { type: 'insight', title: 'スキマ時間の習慣化と「報告エンタメ」', metric: '朝・通勤帯ピーク', body: '平日8時台・12時台・22時台に発話山場が形成。「今日の1パック」「10連の結果」といった定例投稿がフォロワー間の軽い交流を生んでいる。', topic: '' },
+          { type: 'risk', title: '容量肥大・インフレ・UIの小さな不満', metric: '離脱リスク兆候', body: '長期運営タイトルではストレージ容量や過去キャラの型落ち感、トレード/周回の手間に対する改善要望が継続的に蓄積。', topic: '' },
+          { type: 'action', title: 'ライト層が毎日SNS投稿したくなる導線設計', metric: '施策示唆', body: '結果画像ワンタップ共有や軽量クライアント対応など、日常導線に馴染むUGC設計がリテンションと新規獲得の両面で効果的。', topic: '' }
+        ]
+      },
+      pc: {
+        id: 'pc', parentId: 'game', level: 2, name: 'PC・インディー', color: '#10b981',
+        description: 'Steam話題作やeスポーツ系FPSを中心とした発話領域。配信者・大会経由の拡散力が強く、技術仕様やバランス調整へのリテラシーが高い議論が特徴です。',
+        insights: [
+          { type: 'trend', title: '大会・配信者コラボによる視聴体験の盛り上がりが強固', metric: '夜間〜深夜ピーク', body: 'プレイ投稿と同等以上に「観戦実況」「神プレイ切り抜き」がエンゲージメントを牽引。見るゲームとしてのコミュニティ熱量が極めて高い。', topic: '' },
+          { type: 'insight', title: 'ビルド構築・効率化・MOD文化の深さ', metric: '長文ポスト比率↑', body: 'おすすめ設定や攻略チャートを画像・スレッドで共有するギバー層が活発で、初心者流入時の受け皿として自然機能している。', topic: '' },
+          { type: 'risk', title: '競技バランス・チーター・治安への不満', metric: 'ネガ集中領域', body: '対戦FPSではランク帯の民度・スマーフ・サーバー遅延への言及が突発的な炎上リスクになりやすい。', topic: '' },
+          { type: 'action', title: 'クリエイター共創とパッチノートの対話設計', metric: '施策示唆', body: '調整意図を丁寧に言語化して公表し、公式・配信者双方の視点から納得感を作ることでコミュニティのロイヤルティを維持できる。', topic: '' }
+        ]
+      },
+
+      // L3
+      switch: {
+        id: 'switch', parentId: 'consumer', level: 3, name: '任天堂スイッチ', color: '#ef4444',
+        description: 'Switch／次世代機（Switch 2）に関するプラットフォーム発話。マリオカートワールドをはじめとしたキラータイトルへの熱狂、互換性・ロード時間短縮・販売抽選の話題が中心です。',
+        insights: [
+          { type: 'trend', title: '「マリオカートワールド」が最大の話題エンジン', metric: 'プラットフォーム牽引', body: '新コース構造や24人対戦など直感的に伝わる進化点がライト層まで広く拡散。機種全体の買い替え意欲を直接刺激している。', topic: 'オープンワールド感' },
+          { type: 'insight', title: '既存ソフトの快適化・互換性への期待', metric: '安心材料として機能', body: 'ゼルダやスローライフ系など手持ちタイトルのロード短縮・フレームレート向上への期待が高く、移行コストの心理的低下に寄与。', topic: '' },
+          { type: 'risk', title: '本体・ソフト価格と購入難易度への議論', metric: '賛否両論', body: '高機能化に理解を示す声がある一方、「ファミリーで複数台・複数本揃えるには負担が重い」という生活者視点のリアルな声も目立つ。', topic: '' },
+          { type: 'action', title: '家族・友人同梱パックや体験会情報の可視化', metric: '施策示唆', body: '「1本でどれだけ長く・何人で遊べるか」のコスパ訴求と、店頭・オンラインでの公平な購入導線アナウンスが好意度向上に直結。', topic: '' }
+        ]
+      },
+      ps5: {
+        id: 'ps5', parentId: 'consumer', level: 3, name: 'PlayStation 5', color: '#2563eb',
+        description: 'ハイエンド映像体験・大型アクションRPGを中心とするPS5領域。モンハンワイルズやFF関連などコアゲーマーの熱量高い議論が集中しています。',
+        insights: [
+          { type: 'trend', title: '大型アプデ・武器調整のたびに高エンゲージメント発生', metric: 'コア層密度が高い', body: 'モンハンワイルズの環境変化やマルチ募集投稿が毎日安定して流通。映像スクショ・フォトモード投稿も高評価を獲得。', topic: '' },
+          { type: 'insight', title: 'クロスプレイによるフレンド再接続', metric: '復帰促進効果', body: 'ハードの壁を越えてPC勢の友人と遊べる環境が「久しぶりに一緒にやろう」という誘い投稿を大幅に増やしている。', topic: '' },
+          { type: 'risk', title: 'フレームレート・最適化・やり込み不足の指摘', metric: '改善要望集中', body: 'ハイエンド機だからこそ画質と60fps安定性の両立に対する期待値が非常に高く、少しでも違和感があると厳しい評価が出やすい。', topic: '' },
+          { type: 'action', title: 'パフォーマンスモード比較とロードマップ透明化', metric: '施策示唆', body: 'フレームレート改善状況やエンドコンテンツ追加時期を明示することで、コア層の熱量を次期アップデートまで繋ぎ止められる。', topic: '' }
+        ]
+      },
+      gacha_rpg: {
+        id: 'gacha_rpg', parentId: 'mobile', level: 3, name: 'RPG・ガチャ系', color: '#8b5cf6',
+        description: '原神・崩壊：スターレイル等のリッチな物語とキャラクター育成を軸にしたクロスプラットフォーム型RPG領域。推し活・考察・ガチャ報告が活発です。',
+        insights: [
+          { type: 'trend', title: 'ストーリー演出と新キャラ発表でSNSトレンド常連化', metric: 'RP拡散力トップ級', body: 'ファンアート・考察スレッド・PV切り抜きが有機的に連鎖し、広告費に頼らず高い認知維持を実現。', topic: '' },
+          { type: 'insight', title: '「キャラ推し」から始まる深い物語没入', metric: 'ポジ比率高水準', body: '性能評価だけでなく声優・モーション・BGMの細部まで熱心に語られる傾向が強く、IP愛着度が非常に高い。', topic: '' },
+          { type: 'risk', title: '性能インフレとガチャ天井の心理的疲労', metric: '課金議論活発', body: '「新キャラを引かないと高難度が厳しい」という受け止めが強まると、既存ファンからの反発や無課金層の離脱発言が増える。', topic: '' },
+          { type: 'action', title: '過去キャラの再強化・活躍イベントの継続', metric: '施策示唆', body: '旧キャラの救済や物語再登場は「運営がキャラを大事にしている」という強い信頼シグナルとなり、好意度を押し上げる。', topic: '' }
+        ]
+      },
+      casual_vs: {
+        id: 'casual_vs', parentId: 'mobile', level: 3, name: 'カジュアル・対戦系', color: '#06b6d4',
+        description: 'ポケポケ等、1プレイ数分で完結するスマホ対戦・コレクションゲーム領域。コレクション報告と環境メタの会話が日常的に交わされています。',
+        insights: [
+          { type: 'trend', title: '毎日定例の開封報告がUGCの安定エンジン', metric: '日次発話が安定', body: '無課金でも毎日引ける仕組みが継続的な投稿習慣を生み、新規・休眠ユーザーへの自然リマインドとして機能。', topic: '' },
+          { type: 'insight', title: '「コレクション満足」と「短時間バトル」の好バランス', metric: 'ライト層比率高', body: 'ガチ対戦勢だけでなく「イラストが可愛いから眺めるだけ」の層も広く巻き込み、裾野の広いポジティブ空間を形成。', topic: '' },
+          { type: 'risk', title: 'トレード機能・環境固定化への改善要望', metric: '要望トピック集中', body: '特定デッキの遭遇率過多やトレード時のコストに対する不満が見られ、中長期の飽き対策が論点。', topic: '' },
+          { type: 'action', title: '限定ルールイベントとコレクション共有UI強化', metric: '施策示唆', body: 'レア度制限バトルなど気軽なメタ変化を挟みつつ、推しカード飾り方を共有できる機能が相性抜群。', topic: '' }
+        ]
+      },
+      steam_indie: {
+        id: 'steam_indie', parentId: 'pc', level: 3, name: 'Steam話題作', color: '#14b8a6',
+        description: 'パルワールド、Hades IIなどSteamで大きなムーブメントを起こすインディー・中規模開発タイトル群。アップデート評価とプレイ体験の口コミが拡散源です。',
+        insights: [
+          { type: 'trend', title: '大型アプデ・セール連動で休眠勢が大量復帰', metric: '周期的スパイク', body: '「久々に起動したら神アプデで別ゲーになっていた」系の推奨ポストが非常に伸びやすく、自然な二次拡散が発生。', topic: '' },
+          { type: 'insight', title: '「価格以上の没入感」への高い満足度', metric: 'ポジ比率上位', body: 'AAAタイトルの価格高騰に対するカウンターとして、手頃な価格で何十〜何百時間も遊べる体験が絶賛されている。', topic: '' },
+          { type: 'risk', title: 'マルチサーバー管理や外部権利議論のノイズ', metric: '一部で議論白熱', body: 'インディー特有の運営規模への懸念や、外部ニュースを巡る陣営論争が本質的なゲーム評価と混ざるケースがある。', topic: '' },
+          { type: 'action', title: '開発ロードマップとパッチ改善の継続発信', metric: '施策示唆', body: 'ユーザーの声を反映して素早く改善する姿勢そのものがファンコミュニティ最大の信頼資産になっている。', topic: '' }
+        ]
+      },
+      esports_fps: {
+        id: 'esports_fps', parentId: 'pc', level: 3, name: 'eスポーツ・FPS', color: '#f97316',
+        description: 'VALORANTやApex Legendsなど競技性の高いFPS領域。プロ大会観戦、メタ調整、ランク戦の悲喜こもごもが24時間飛び交っています。',
+        insights: [
+          { type: 'trend', title: '国際大会・人気配信者イベントで深夜帯に急上昇', metric: '観戦発話が牽引', body: '試合中のクラッチプレイや名実況に対するリアルタイム投稿が膨大なエンゲージメントを生む。', topic: '' },
+          { type: 'insight', title: '「勝った時の脳汁」と「仲間との連携」が継続動機', metric: '感情の振れ幅大', body: 'フルパ通話での逆転報告やランク昇格スクショなど、達成体験を共有したい心理がSNS発話と直結。', topic: '' },
+          { type: 'risk', title: '野良の民度・チーター・操作デバイス論争', metric: 'ネガ発話の温床', body: '敗北ストレスが環境・味方・チート不満へ向かいやすく、他カテゴリと比較してネガティブ比率が構造的に高め。', topic: '' },
+          { type: 'action', title: '初心者保護とクリーンプレイ奨励の可視化', metric: '施策示唆', body: 'チート対処件数の定期公開と、ポジティブな味方評価・観戦参加報酬の設計でコミュニティ空気感を改善可能。', topic: '' }
+        ]
+      },
+
+      // L4 Titles
+      mariokart_world: {
+        id: 'mariokart_world', parentId: 'switch', level: 4, name: 'マリオカートワールド', color: '#e11d48',
+        description: 'コース同士がシームレスに繋がる世界観と24人同時対戦、新モード「サバイバル」が話題を呼ぶシリーズ最新作。体験レポート・価格議論・オンライン対戦の感想がミクロで多面的に飛び交っています。',
+        volumeWeight: 2.35,
+        sentWeights: { positive: 0.56, neutral: 0.25, negative: 0.19 },
+        spikes: [
+          { dayIdx: 5, mult: 2.4, label: 'Direct新モード公開', detail: '「サバイバル」「24人対戦」の映像公開で発話急増' },
+          { dayIdx: 12, mult: 1.9, label: '価格・仕様の議論白熱', detail: 'ソフト価格やオンライン環境を巡る賛否両論ポストが拡散' },
+          { dayIdx: 21, mult: 2.7, label: '先行体験・実機レポ解禁', detail: 'オープンワールド的な道中接続の楽しさへの称賛が殺到' },
+          { dayIdx: 27, mult: 1.8, label: '週末フレンド対戦盛り上がり', detail: '神逆転クリップとパーティ通話の楽しさが拡散' }
+        ],
+        topics: [
+          { name: 'オープンワールド感', sent: 'positive', keywords: ['シームレス', '道中', 'フリーラン', '観光', '寄り道'] },
+          { name: '24人同時対戦', sent: 'positive', keywords: ['24人', 'お祭り感', 'カオス', 'わちゃわちゃ', '熱戦'] },
+          { name: 'サバイバルモード', sent: 'positive', keywords: ['サバイバル', '脱落', '緊張感', '最後まで', '神モード'] },
+          { name: 'グラフィック・演出', sent: 'positive', keywords: ['景色', '天候変化', '昼夜', '衣装', '音楽'] },
+          { name: '価格への賛否', sent: 'negative', keywords: ['価格', '高い', 'コスパ', '同梱版', '迷う'] },
+          { name: 'アイテム運・バランス', sent: 'neutral', keywords: ['被弾', '赤甲羅', 'サンダー', '理不尽', '逆転'] },
+          { name: 'オンライン安定性', sent: 'negative', keywords: ['ラグ', '回線落ち', 'マッチング', '部屋', '同期'] },
+          { name: '友達・家族プレイ', sent: 'positive', keywords: ['友達', '通話', '家族', '画面分割', '休日'] }
+        ],
+        insights: [
+          { type: 'trend', title: '「体験レポ解禁」でポジティブ論調が大幅逆転', metric: '直近好意度 +14pt', body: '価格発表直後は様子見・不満が膨らんだものの、実機プレイでのシームレス移動・24人対戦のカオスな楽しさが動画で広まり、期待・称賛トーンが再浮上。', topic: 'オープンワールド感' },
+          { type: 'insight', title: '「勝敗」より「道中ハプニングの共有」が核価値', metric: '24人対戦×通話↑', body: 'ガチ勢のタイムアタックだけでなく「みんなで観光しながらわちゃわちゃする」「サバイバルでギリギリ生き残る」体験が圧倒的にポジティブに語られている。', topic: 'サバイバルモード' },
+          { type: 'risk', title: 'ソフト単体価格の心理ハードルと回線懸念', metric: 'ネガの約6割占拠', body: '「本体と合わせると出費が重い」「同梱版がないと厳しい」という価格議論に加え、24人同時対戦ゆえのラグ・マッチング安定性を懸念する声が残存。', topic: '価格への賛否' },
+          { type: 'action', title: '「体験の密度」可視化と回線品質アナウンス', metric: '打ち手提案', body: 'コース数だけでなくフリーランや衣装収集などのボリューム感を短尺動画で訴求しつつ、オンライン安定性への技術対応を明示すると購入転換が加速。', topic: 'オンライン安定性' }
+        ],
+        hashtags: ['#マリオカートワールド', '#マリカワールド', '#NintendoSwitch2', '#マリカ']
+      },
+      zelda_new: {
+        id: 'zelda_new', parentId: 'switch', level: 4, name: 'ゼルダの伝説 新作', color: '#059669',
+        description: '広大な世界観と探索体験、ストーリー考察で根強い支持を持つゼルダシリーズ最新トピック。次世代機での描画・ロード快適化にも期待が集中。',
+        volumeWeight: 1.15,
+        sentWeights: { positive: 0.68, neutral: 0.22, negative: 0.10 },
+        spikes: [
+          { dayIdx: 9, mult: 2.1, label: 'ティザー考察トレンド入り', detail: '過去作との時系列リンクを考察するスレッドが拡散' },
+          { dayIdx: 22, mult: 1.6, label: '映像アプデ比較動画話題', detail: '60fps動作・ロード短縮比較が高評価を獲得' }
+        ],
+        topics: [
+          { name: 'ストーリー考察', sent: 'neutral', keywords: ['時系列', '伏線', '考察', '過去作'] },
+          { name: '探索の自由度', sent: 'positive', keywords: ['寄り道', '謎解き', '発見', '神ゲー'] },
+          { name: '動作・ロード改善', sent: 'positive', keywords: ['60fps', 'ロード爆速', '綺麗', '快適'] },
+          { name: '続報待ち・焦らし', sent: 'negative', keywords: ['続報', 'まだかな', '発売時期', '情報不足'] }
+        ],
+        insights: [
+          { type: 'trend', title: '既存作のアップグレード体験が話題を下支え', metric: '好意度 68%', body: '「ロードが速くて別ゲーレベル」「もう一度最初から旅したい」という再プレイ需要が高く、新規続報待ちの熱量を維持している。', topic: '動作・ロード改善' },
+          { type: 'insight', title: '「考察コミュニティ」の知的エンゲージメント', metric: 'RP率高水準', body: '世界観の細かな意匠や過去作BGMのアレンジに気づいた投稿が熱狂的に共有されており、ファン同士の連帯感が極めて強い。', topic: 'ストーリー考察' },
+          { type: 'risk', title: '情報解禁サイクルの長期化による待ち疲れ', metric: '懸念は軽微', body: 'ネガティブ内容はほぼ「早く遊びたい／続報が欲しい」という期待の裏返しであり、品質への信頼は非常に高い。', topic: '続報待ち・焦らし' },
+          { type: 'action', title: '過去作振り返り企画で期待熱を段階的に維持', metric: '打ち手提案', body: '公式サウンドや開発裏話の小出し発信が考察勢のUGCを自然誘発する。', topic: 'ストーリー考察' }
+        ],
+        hashtags: ['#ゼルダの伝説', '#Zelda', '#ハイラル']
+      },
+      slowlife_sw: {
+        id: 'slowlife_sw', parentId: 'switch', level: 4, name: 'どうぶつの森 系', color: '#84cc16',
+        description: '島づくり・インテリア・マイデザイン共有など穏やかなUGC文化が根付くスローライフ系発話。癒やし需要と新作・大型アプデ期待が中心。',
+        volumeWeight: 0.72,
+        sentWeights: { positive: 0.65, neutral: 0.23, negative: 0.12 },
+        spikes: [
+          { dayIdx: 16, mult: 1.7, label: '季節マイデザイン祭り', detail: 'SNS企画タグで島レイアウト投稿が一気に拡散' }
+        ],
+        topics: [
+          { name: '島・部屋クリエイト', sent: 'positive', keywords: ['マイデザイン', 'レイアウト', '島クリ', '可愛い'] },
+          { name: '癒やし・寝る前プレイ', sent: 'positive', keywords: ['癒やし', '寝る前', '住民', 'のんびり'] },
+          { name: '新作・アプデ要望', sent: 'neutral', keywords: ['新作', 'アップデート', '家具追加', '期待'] },
+          { name: '操作の手間・ロード', sent: 'negative', keywords: ['まとめ買い', 'ロード長い', '収納', '不便'] }
+        ],
+        insights: [
+          { type: 'trend', title: '季節イベントに連動した安定的な画像投稿', metric: '保存・いいね率↑', body: 'バトル系と違い夜〜寝る前のリラックスタイムに穏やかに発話が増え、ネガティブ比率も全体で最小水準。', topic: '島・部屋クリエイト' },
+          { type: 'insight', title: '「自己表現ギャラリー」としてのSNS活用', metric: 'スクショ率高', body: 'Xが島づくりのポートフォリオ・交流場として定着しており、新規層が検索から流入するサイクルが継続。', topic: '島・部屋クリエイト' },
+          { type: 'risk', title: 'QoL（使い勝手）改善の待ち望み', metric: '要望中心', body: '複数個クラフトや収納拡張など、細かい操作ストレスの解消を求める声は根強い。', topic: '操作の手間・ロード' },
+          { type: 'action', title: '季節テーマ別のハッシュタグ施策が有効', metric: '打ち手提案', body: '「#夏の島コーデ」等のお題提示だけで高品質なUGCが自然発生する土壌がある。', topic: '癒やし・寝る前プレイ' }
+        ],
+        hashtags: ['#あつ森', '#スローライフ', '#マイデザイン']
+      },
+      mh_wilds: {
+        id: 'mh_wilds', parentId: 'ps5', level: 4, name: 'モンハンワイルズ', color: '#2563eb',
+        description: '狩猟アクション最新作。武器調整、クロスプレイ募集、新モンスター討伐報告の一方で、最適化・エンドコンテンツ量を巡るコア層の議論が活発。',
+        volumeWeight: 1.45,
+        sentWeights: { positive: 0.49, neutral: 0.27, negative: 0.24 },
+        spikes: [
+          { dayIdx: 7, mult: 2.2, label: '武器バランス調整アプデ', detail: '主力武器の上方/下方調整に全ハンターが反応' },
+          { dayIdx: 19, mult: 1.8, label: '高難度イベクエ配信', detail: 'マルチ募集とTA動画で週末にかけて盛り上がり' }
+        ],
+        topics: [
+          { name: '武器調整・環境変化', sent: 'neutral', keywords: ['弱体化', '上方修正', '太刀', '双剣', '調整'] },
+          { name: 'クロスプレイ・募集', sent: 'positive', keywords: ['マルチ', 'フレンド', 'クロスプレイ', '野良'] },
+          { name: '最適化・動作安定', sent: 'negative', keywords: ['カクつき', 'fps', '最適化', 'クラッシュ'] },
+          { name: 'やり込み・周回量', sent: 'negative', keywords: ['やることない', '護石', 'エンドコンテンツ', 'アプデ待ち'] },
+          { name: '戦闘爽快感・演出', sent: 'positive', keywords: ['演出最高', '相殺', '気持ちいい', '神BGM'] }
+        ],
+        insights: [
+          { type: 'trend', title: 'パッチ配信直後に極端な賛否スパイクが発生', metric: '議論温度高め', body: '武器調整のたびに自分のメイン武器への影響が熱く語られる。新イベント配信時のポジティブ波及との落差が大きい。', topic: '武器調整・環境変化' },
+          { type: 'insight', title: '「相殺・集中モード」のクリップ映え', metric: '動画エンゲージ↑', body: '一瞬のカウンター成功動画が圧倒的なリポストを獲得しており、ゲームの魅力を直感的に拡散。', topic: '戦闘爽快感・演出' },
+          { type: 'risk', title: '最適化不満とコンテンツ消費スピード', metric: 'ネガ主要2軸', body: '熱量の高いコア層ほど早期に遊び尽くしやすく、次アプデまでの空白期間に不満投稿が増える傾向。', topic: '最適化・動作安定' },
+          { type: 'action', title: '定期イベントと調整意図の事前解説', metric: '打ち手提案', body: '数値変更の背景を言語化して納得感を作ることが、炎上予防と継続モチベーション維持に効く。', topic: 'やり込み・周回量' }
+        ],
+        hashtags: ['#モンハンワイルズ', '#MHWilds', '#一狩りいこうぜ']
+      },
+      ff_series: {
+        id: 'ff_series', parentId: 'ps5', level: 4, name: 'FF新作・リメイク', color: '#4338ca',
+        description: '映像美・音楽・重厚なドラマでファン層が厚いFF関連発話。ストーリー考察やバトル体験への評価に加え、続編・マルチ展開への期待が語られています。',
+        volumeWeight: 0.78,
+        sentWeights: { positive: 0.58, neutral: 0.28, negative: 0.14 },
+        spikes: [
+          { dayIdx: 14, mult: 1.8, label: 'オーケストラ＆新情報', detail: 'アレンジBGMの話題から名シーン語りが拡散' }
+        ],
+        topics: [
+          { name: '演出・BGM評価', sent: 'positive', keywords: ['鳥肌', '神曲', '映像美', '泣いた'] },
+          { name: 'バトルシステム', sent: 'neutral', keywords: ['アクション', 'コマンド', '爽快', '難易度'] },
+          { name: 'ストーリー考察', sent: 'neutral', keywords: ['完結編', '分岐', '伏線', '名シーン'] },
+          { name: 'マルチ展開・価格', sent: 'negative', keywords: ['分作', 'PC版待ち', '高い', '容量'] }
+        ],
+        insights: [
+          { type: 'trend', title: '音楽・映像の感動共有が長期的な好意を維持', metric: '好意度 58%', body: 'クリア後の感想ツリーや名シーン振り返りポストが安定して共感を集めている。', topic: '演出・BGM評価' },
+          { type: 'insight', title: '「アクション派」と「コマンド派」の共存議論', metric: '賛否バランス', body: '新規層の獲得と往年のファン満足をどう両立するかに注目が集まっている。', topic: 'バトルシステム' },
+          { type: 'risk', title: '分作待ち・ハード制約へのもどかしさ', metric: '待機層ボイス', body: '物語の続きが気になるあまり、展開スパンの長さを懸念する声が散見。', topic: 'マルチ展開・価格' },
+          { type: 'action', title: '音楽・アート軸でのライト層接点づくり', metric: '打ち手提案', body: 'コンサートや短尺名曲クリップで休眠ファンの感情を再喚起する施策が効果的。', topic: '演出・BGM評価' }
+        ],
+        hashtags: ['#FF', '#ファイナルファンタジー', '#FFリメイク']
+      },
+      genshin: {
+        id: 'genshin', parentId: 'gacha_rpg', level: 4, name: '原神', color: '#7c3aed',
+        description: '広大なオープンワールドと魅力的なキャラクター群で世界的人気を誇るRPG。新キャラ性能・ガチャ結果・ストーリー更新・ストレージ容量が主要話題。',
+        volumeWeight: 1.25,
+        sentWeights: { positive: 0.59, neutral: 0.25, negative: 0.16 },
+        spikes: [
+          { dayIdx: 4, mult: 2.3, label: '新バージョン予告番組', detail: '新キャラPVと配布石情報で一気にトレンド入り' },
+          { dayIdx: 18, mult: 2.1, label: '新ピックアップ実装日', detail: 'ガチャ爆死／神引き報告と性能検証が殺到' }
+        ],
+        topics: [
+          { name: '新キャラ・ガチャ結果', sent: 'neutral', keywords: ['すり抜け', '完凸', '神引き', '天井', '引けた'] },
+          { name: 'ストーリー・演出', sent: 'positive', keywords: ['神回', '泣いた', '声優', 'ムービー'] },
+          { name: '探索・新エリア', sent: 'positive', keywords: ['マップ', '絶景', 'ギミック', 'BGM'] },
+          { name: 'ストレージ容量問題', sent: 'negative', keywords: ['容量', 'スマホ限界', '重い', 'アップデート'] }
+        ],
+        insights: [
+          { type: 'trend', title: '予告番組→実装日の2段階スパイクが定型化', metric: '月2回の大山場', body: '発表時の期待熱が実装日のガチャ・性能検証へシームレスに繋がり、高い話題密度を維持。', topic: '新キャラ・ガチャ結果' },
+          { type: 'insight', title: '「推しへの愛情表現」が最大の拡散ドライバー', metric: 'ファンアート↑', body: 'キャラの表情・ボイス・背景物語に惚れ込んだ熱量高い投稿が、非プレイヤー層にも興味を波及させている。', topic: 'ストーリー・演出' },
+          { type: 'risk', title: 'スマホユーザーの容量圧迫・端末発熱', metric: '継続障壁', body: '「ゲーム自体は好きだが容量が足りずアプデできない」という物理的な離脱リスクが散見。', topic: 'ストレージ容量問題' },
+          { type: 'action', title: '過去データ削除導線とクラウド版の認知拡大', metric: '打ち手提案', body: '容量スリム化機能の分かりやすい案内が、モバイル復帰勢の取りこぼし防止に直結。', topic: 'ストレージ容量問題' }
+        ],
+        hashtags: ['#原神', '#GenshinImpact', '#テイワット']
+      },
+      starrail: {
+        id: 'starrail', parentId: 'gacha_rpg', level: 4, name: '崩壊：スターレイル', color: '#a855f7',
+        description: 'テンポの良いターン制バトルと壮大なSFストーリーが特徴のRPG。オート周回の快適さと物語の評価が高い一方、キャラインフレ議論も散見。',
+        volumeWeight: 0.92,
+        sentWeights: { positive: 0.60, neutral: 0.22, negative: 0.18 },
+        spikes: [
+          { dayIdx: 11, mult: 2.2, label: '開拓クエスト新章公開', detail: '衝撃の展開に「感想言い合いたい」投稿が爆発' }
+        ],
+        topics: [
+          { name: 'ストーリー・考察', sent: 'positive', keywords: ['神ストーリー', '鳥肌', '展開', '泣ける'] },
+          { name: 'ターン制・快適さ', sent: 'positive', keywords: ['オート', 'デイリー一瞬', 'サブゲー最高', '快適'] },
+          { name: 'インフレ・環境懸念', sent: 'negative', keywords: ['インフレ', '旧キャラ', '裏庭', '火力差'] },
+          { name: '推し活・編成相談', sent: 'neutral', keywords: ['推し', '光円錐', 'パーティ', '遺物厳選'] }
+        ],
+        insights: [
+          { type: 'trend', title: '「社会人・学生の最強サブゲー」としての定着', metric: '日常好意度高', body: 'オート機能による日課の軽さが、他大型ゲームとの併存を容易にしており離脱率の低さに寄与。', topic: 'ターン制・快適さ' },
+          { type: 'insight', title: '物語の余韻による感想共有の熱狂', metric: 'ネタバレ配慮文化', body: '新章公開直後はふせったー等を介した熱心な長文感想が飛び交い、コミュニティ深度が高い。', topic: 'ストーリー・考察' },
+          { type: 'risk', title: '高難度コンテンツの火力要求上昇', metric: 'インフレ懸念↑', body: '推しキャラでクリアしづらくなったという嘆きがネガティブの主因。', topic: 'インフレ・環境懸念' },
+          { type: 'action', title: '旧キャラ強化・専用コンテンツの継続アピール', metric: '打ち手提案', body: '長く推せる設計の安心感を示すことが、新規課金への抵抗感を和らげる。', topic: 'インフレ・環境懸念' }
+        ],
+        hashtags: ['#スターレイル', '#崩スタ', '#HonkaiStarRail']
+      },
+      pokepoke: {
+        id: 'pokepoke', parentId: 'casual_vs', level: 4, name: 'ポケポケ', color: '#0ea5e9',
+        description: '毎日気軽にパックを開封してコレクション＆短時間バトルを楽しめるスマホカードゲーム。神引きスクショやデッキ議論、トレード機能への要望が活発。',
+        volumeWeight: 1.38,
+        sentWeights: { positive: 0.64, neutral: 0.23, negative: 0.13 },
+        spikes: [
+          { dayIdx: 6, mult: 2.3, label: '新拡張パック実装', detail: '目玉レアカードの開封画像がタイムラインを席巻' },
+          { dayIdx: 24, mult: 1.5, label: 'ランクマッチ環境更新', detail: '流行デッキと対策レシピの共有が急増' }
+        ],
+        topics: [
+          { name: 'パック開封・神引き', sent: 'positive', keywords: ['神引き', 'ゴッドパック', 'イマーシブ', 'クラウン'] },
+          { name: 'デッキ環境メタ', sent: 'neutral', keywords: ['デッキ', '環境', '勝率', 'コイントス', '先攻不利'] },
+          { name: 'トレード機能要望', sent: 'negative', keywords: ['トレード', '交換', 'メダル', '緩和して'] },
+          { name: '通勤・暇つぶし習慣', sent: 'positive', keywords: ['通勤中', '1日2パック', '日課', '癒やし'] }
+        ],
+        insights: [
+          { type: 'trend', title: '「開封スクショ文化」が驚異的な自然拡散を実現', metric: 'ポジ比率 64%', body: 'ゴッドパックや推しイラストを引いた瞬間の報告投稿が毎日途切れず、非課金・ライト層を含めた活気ある場を形成。', topic: 'パック開封・神引き' },
+          { type: 'insight', title: '「運要素があるから気楽」という心理的安全性', metric: 'ライト層定着', body: 'コイントスの悲喜こもごもさえ笑いのネタとして消費されており、対人ゲーム特有の殺伐さが低い。', topic: '通勤・暇つぶし習慣' },
+          { type: 'risk', title: 'トレード交換のハードルへの不満', metric: '明確なペイン', body: '「ダブりカードをもっと気軽に友達と交換したい」という声が繰り返し挙がっている。', topic: 'トレード機能要望' },
+          { type: 'action', title: 'トレード緩和とフレンド交換体験のゲーム化', metric: '打ち手提案', body: '「お互いの欲しいリスト」が見える仕組みにより、SNS上での交換募集も活性化できる。', topic: 'トレード機能要望' }
+        ],
+        hashtags: ['#ポケポケ', '#PokemonTCGPocket', '#開封結果']
+      },
+      palworld: {
+        id: 'palworld', parentId: 'steam_indie', level: 4, name: 'パルワールド', color: '#10b981',
+        description: 'モンスター収集×サバイバルクラフト×拠点自動化で人気を博すSteam発ヒット作。大型アプデによる復帰勢や拠点建築共有、周辺ニュースへの議論が特徴。',
+        volumeWeight: 0.68,
+        sentWeights: { positive: 0.54, neutral: 0.28, negative: 0.18 },
+        spikes: [
+          { dayIdx: 13, mult: 2.0, label: '大型アプデ実装', detail: '新エリア＆新パル追加で「久々に沼った」報告急増' }
+        ],
+        topics: [
+          { name: '大型アプデ・復帰', sent: 'positive', keywords: ['神アプデ', '復帰', '新エリア', '時間溶ける'] },
+          { name: '拠点自動化・建築', sent: 'positive', keywords: ['拠点', '自動化', '配合', '効率厨'] },
+          { name: 'マルチ・鯖落ち', sent: 'negative', keywords: ['サーバー', '重い', 'バグ', 'スタック'] },
+          { name: '権利ニュース議論', sent: 'neutral', keywords: ['訴訟', '特許', '業界', 'ニュース'] }
+        ],
+        insights: [
+          { type: 'trend', title: 'アプデごとに「時間溶けた」復帰勢が続出', metric: 'リピート性高', body: '中毒性の高いクラフトループのおかげで、数ヶ月ぶりに触ったユーザーからの好意的な再評価が目立つ。', topic: '大型アプデ・復帰' },
+          { type: 'insight', title: '建築スクショ・配合レシピのギバー文化', metric: '保存数↑', body: '効率的な工場拠点や推しパル育成結果の共有が初心者を呼び込む好循環に。', topic: '拠点自動化・建築' },
+          { type: 'risk', title: 'ゲーム外の権利議論によるノイズ混入', metric: '中立〜ネガ要因', body: '外野からの議論ポストが増える局面で、本来のゲーム体験評価が見えづらくなる。', topic: '権利ニュース議論' },
+          { type: 'action', title: 'アップデート動画でのプレイ体験中心訴求', metric: '打ち手提案', body: '純粋な面白さとコミュニティ作品を前面に出した広報がブランドイメージを安定させる。', topic: '大型アプデ・復帰' }
+        ],
+        hashtags: ['#パルワールド', '#Palworld', '#Steam']
+      },
+      hades2: {
+        id: 'hades2', parentId: 'steam_indie', level: 4, name: 'Hades II', color: '#0d9488',
+        description: '圧倒的評価を獲得するローグライクアクション。ビルド構築の中毒性、アートとBGMの完成度、難易度調整の絶妙さが熱く語られています。',
+        volumeWeight: 0.45,
+        sentWeights: { positive: 0.78, neutral: 0.16, negative: 0.06 },
+        spikes: [
+          { dayIdx: 20, mult: 1.9, label: '大型パッチ配信', detail: '新武器態・祝福追加でインディー層から絶賛の嵐' }
+        ],
+        topics: [
+          { name: 'ビルド中毒性', sent: 'positive', keywords: ['あと1周', '最強ビルド', 'シナジー', '止まらない'] },
+          { name: 'アート・BGM絶賛', sent: 'positive', keywords: ['音楽最高', '神ゲー', 'キャラ魅力', '世界観'] },
+          { name: '難易度・バランス', sent: 'neutral', keywords: ['ボス強い', '調整', 'クリアできた', '達成感'] }
+        ],
+        insights: [
+          { type: 'trend', title: '全タイトル中トップクラスの好意比率78%', metric: '熱狂的ファン層', body: 'ネガティブ発話が極少で、「もう寝なきゃいけないのにあと1周」という嬉しい悲鳴がタイムラインを埋める。', topic: 'ビルド中毒性' },
+          { type: 'insight', title: 'アート×音楽×操作感の高次元バランス', metric: '推奨率抜群', body: '誰に勧めても失敗しない「今年マストバイ」インディー枠として強固な口コミ資産を保有。', topic: 'アート・BGM絶賛' },
+          { type: 'risk', title: '序盤難易度の壁に対する一部戸惑い', metric: 'リスク極小', body: 'アクション初心者が最初のボスで詰まる声はあるが、攻略アドバイスがすぐ返る健全な空気。', topic: '難易度・バランス' },
+          { type: 'action', title: '初心者向けビルド紹介UGCの後押し', metric: '打ち手提案', body: 'クリア達成スクショやおすすめ祝福の共有がさらに新規購入を押し上げる。', topic: 'ビルド中毒性' }
+        ],
+        hashtags: ['#Hades2', '#インディーゲーム', '#Steam']
+      },
+      valorant: {
+        id: 'valorant', parentId: 'esports_fps', level: 4, name: 'VALORANT', color: '#f43f5e',
+        description: '大会シーン・配信文化が国内最大級のタクティカルFPS。国際大会観戦の熱狂、エージェント調整、スキン評価、野良ランクの民度が主要トピック。',
+        volumeWeight: 1.18,
+        sentWeights: { positive: 0.44, neutral: 0.28, negative: 0.28 },
+        spikes: [
+          { dayIdx: 8, mult: 2.5, label: '国際大会プレイオフ', detail: '日本代表チームの激闘で観戦実況が深夜まで沸騰' },
+          { dayIdx: 25, mult: 1.6, label: '新スキンバンドル発表', detail: 'デザイン・フィニッシャー演出の賛否で拡散' }
+        ],
+        topics: [
+          { name: '大会観戦・プロ応援', sent: 'positive', keywords: ['GG', 'クラッチ', '鳥肌', '激アツ', '応援'] },
+          { name: 'パッチ・エージェント調整', sent: 'neutral', keywords: ['ナーフ', 'バフ', 'メタ', '環境変化'] },
+          { name: '新スキン評価', sent: 'positive', keywords: ['新スキン', 'フィニッシャー', '買う', '課金'] },
+          { name: '野良ランク・民度', sent: 'negative', keywords: ['トロール', 'スマーフ', '暴言', '沼った'] }
+        ],
+        insights: [
+          { type: 'trend', title: '大会当日は通常日の2.5倍以上の発話スパイク', metric: 'eスポーツ最強級', body: '観戦者の熱量が高く、非プレイヤー層でもプロ選手・チームファンとしてSNSに参加する構造が確立。', topic: '大会観戦・プロ応援' },
+          { type: 'insight', title: '「新スキン」は即話題化する高感度IP装置', metric: '課金意欲旺盛', body: 'デザインとキル音のこだわりが細部までレビューされ、買う／買わないの会話自体がエンタメ化。', topic: '新スキン評価' },
+          { type: 'risk', title: 'ランク戦の暴言・スマーフ不満が常在', metric: 'ネガの最大要因', body: '「ゲームは最高なのに味方運・民度がしんどい」という構造的ストレスが新規定着のブレーキに。', topic: '野良ランク・民度' },
+          { type: 'action', title: 'フルパ推奨・初心者歓迎イベントの継続', metric: '打ち手提案', body: 'コミュニティ大会や公式Discord連携で「安心して組める仲間探し」を支援すると離脱防止に効果的。', topic: '野良ランク・民度' }
+        ],
+        hashtags: ['#VALORANT', '#VCT', '#ヴァロラント']
+      },
+      apex: {
+        id: 'apex', parentId: 'esports_fps', level: 4, name: 'Apex Legends', color: '#ea580c',
+        description: 'スピーディなバトルロイヤルFPS。新シーズン環境・大会・復帰勢の盛り上がりと並行して、チーター対策やデバイス議論が継続的に交わされています。',
+        volumeWeight: 0.85,
+        sentWeights: { positive: 0.42, neutral: 0.27, negative: 0.31 },
+        spikes: [
+          { dayIdx: 15, mult: 2.0, label: '新シーズン開幕', detail: '武器メタ刷新で復帰勢・配信者コラボが一斉始動' }
+        ],
+        topics: [
+          { name: '新シーズン・復帰勢', sent: 'positive', keywords: ['復帰', '久しぶり', '新シーズン', 'チャンピオン'] },
+          { name: '大会・配信者コラボ', sent: 'positive', keywords: ['カスタム', 'フルパ', 'ナイス', 'クリップ'] },
+          { name: 'チーター・鯖問題', sent: 'negative', keywords: ['チーター', 'BAN', '鯖落ち', 'ラグい'] },
+          { name: '武器・デバイス議論', sent: 'neutral', keywords: ['キーマウ', 'PAD', 'エイムアシスト', '弱体化'] }
+        ],
+        insights: [
+          { type: 'trend', title: '配信者イベントが最強の復帰トリガー', metric: '波及力安定', body: '「配信見てたら久々にやりたくなった」ポストがシーズン開幕と重なり、一時的に大きく活況化。', topic: '新シーズン・復帰勢' },
+          { type: 'insight', title: '「1人では勝てないからこそ仲間の喜び」', metric: 'クリップ拡散↑', body: '残り部隊での蘇生逆転劇など、3人チームのドラマ性がSNS動画と好相性。', topic: '大会・配信者コラボ' },
+          { type: 'risk', title: 'チーター遭遇・サーバー不調への厳しい視線', metric: 'ネガ比率高め', body: '競技性を重視する層ほど不正対策のスピードに敏感で、不信感が蓄積すると休眠宣言に繋がりやすい。', topic: 'チーター・鯖問題' },
+          { type: 'action', title: 'BAN件数・対策進捗の透明性ある定期報告', metric: '打ち手提案', body: '対策している姿勢と実績を定量公開することで、既存コミュニティの諦めムードを食い止められる。', topic: 'チーター・鯖問題' }
+        ],
+        hashtags: ['#ApexLegends', '#エーペックス', '#Apex募集']
+      }
+    };
+
+    // Build children map
+    Object.values(NODES).forEach(n => { n.children = []; });
+    Object.values(NODES).forEach(n => {
+      if (n.parentId && NODES[n.parentId]) {
+        NODES[n.parentId].children.push(n.id);
+      }
+    });
+
+    function getAncestors(id) {
+      const path = [];
+      let cur = NODES[id];
+      while (cur) {
+        path.unshift(cur);
+        cur = cur.parentId ? NODES[cur.parentId] : null;
+      }
+      return path;
+    }
+
+    function getDescendantLeafIds(id) {
+      const node = NODES[id];
+      if (!node) return [];
+      if (node.level === 4) return [id];
+      return node.children.flatMap(getDescendantLeafIds);
+    }
+
+    // =========================================================================
+    // 3. Realistic X Post Generator (L4 Leaves)
+    // =========================================================================
+    const NAMES = [
+      ['タクミ', 'takumi_game'], ['みなみ', 'minami_play'], ['ケンジ', 'kenji_fps'], ['あおい', 'aoi_switch2'],
+      ['ハルト', 'haruto_mkw'], ['ゆい', 'yui_casual'], ['ソウタ', 'souta_rpg'], ['りこ', 'riko_stream'],
+      ['だいき', 'daiki_nerd'], ['サクラ', 'sakura_gacha'], ['ユウタ', 'yuta_pcbuild'], ['ひなた', 'hinata_game'],
+      ['コウキ', 'kouki_review'], ['なな', 'nana_night'], ['レン', 'ren_esports'], ['メイ', 'mei_island'],
+      ['ショウ', 'sho_hunter'], ['かえで', 'kaede_bgm'], ['アツシ', 'atsushi_dad'], ['まりな', 'marina_hobby'],
+      ['かずま', 'kazuma_rank'], ['りん', 'rin_card'], ['ヒロト', 'hiroto_steam'], ['さやか', 'sayaka_life']
+    ];
+
+    // Handcrafted super-realistic posts for Mario Kart World (showcase path)
+    const MKW_HANDCRAFTED = [
+      { sent: 'positive', topic: 'オープンワールド感', likes: 4820, rp: 1340, replies: 112, text: 'マリオカートワールドの先行体験、コース間の「道中」まで全部繋がっててフリーランで寄り道してるだけで1時間溶けた。これ実質マリカ版ドライブ旅ゲーだろ…最高すぎる #マリオカートワールド #NintendoSwitch2' },
+      { sent: 'positive', topic: '24人同時対戦', likes: 6150, rp: 1920, replies: 164, text: '24人同時対戦、最終ラップのゴール前がカオスすぎて通話してる友達と腹抱えて笑ったwww 1位から16位まで3秒で落ちるのに誰もキレてないの、お祭りゲーとして完成されすぎ #マリカワールド' },
+      { sent: 'positive', topic: 'サバイバルモード', likes: 3940, rp: 1080, replies: 89, text: '新モードの「サバイバル」、チェックポイント通過ごとに下位が脱落していく緊張感がヤバい。ギリギリ17位で生き残った瞬間のアドレナリン凄かった、絶対配信で流行るこれ #マリオカートワールド' },
+      { sent: 'negative', topic: '価格への賛否', likes: 5210, rp: 1650, replies: 342, text: 'マリオカートワールドめちゃくちゃ面白そうなのは間違いないんだけど、ソフト単体の価格見て一瞬フリーズした…本体と同梱版で買えないとファミリー層には結構キツくない？ #NintendoSwitch2' },
+      { sent: 'negative', topic: 'オンライン安定性', likes: 2480, rp: 620, replies: 118, text: '24人同時対戦めちゃくちゃ楽しみな反面、これだけの人数と広大なコース同期してラグや回線落ち起きないのかだけ正直心配。発売初週のサーバー負荷テストしっかりやってほしいな #マリカワールド' },
+      { sent: 'positive', topic: 'グラフィック・演出', likes: 3120, rp: 870, replies: 54, text: '夕焼けの海岸線から雷雨の山道へ天候がリアルタイムに変わっていく演出、音楽の切り替わりも合わせて鳥肌モノだった。キャラの衣装バリエーション可愛いのも最高 #マリオカートワールド' },
+      { sent: 'neutral', topic: 'アイテム運・バランス', likes: 1870, rp: 410, replies: 95, text: '人数が倍の24人になったぶん、中団の被弾率えぐいことになってるけど、逆に下位からの大逆転ルートも増えてる印象。ガチ対戦勢とエンジョイ勢でルール分けできると完璧だな #マリカ' },
+      { sent: 'positive', topic: '友達・家族プレイ', likes: 2790, rp: 540, replies: 41, text: '久しぶりに学生時代の友達4人で集まって画面分割＋オンラインやった。新システム覚えなくても直感で盛り上がれるの、やっぱりマリオカートにしかできない魔法だわ #マリオカートワールド' },
+      { sent: 'neutral', topic: '価格への賛否', likes: 1640, rp: 290, replies: 108, text: '「ソフト価格高い」って意見も分かるけど、開発規模と今後何年も友達・家族と遊び続けるコスパ考えたら元は余裕で取れる派。とはいえ体験版とか試遊イベントはもっと増やしてほしい #NintendoSwitch2' },
+      { sent: 'positive', topic: 'サバイバルモード', likes: 2210, rp: 490, replies: 33, text: 'サバイバルモードのラスト4人で走る決戦感、これまでのグランプリとは全く別物の脳汁が出る。寝る前に1戦だけ…って言いながら気づいたら深夜2時 #マリオカートワールド' },
+      { sent: 'negative', topic: 'オンライン安定性', likes: 1320, rp: 215, replies: 48, text: 'フレンド24人でカスタム部屋作る時、招待や合流のUIがシンプルになってるか気になる。過去作みたいに「部屋満員で入れない」問題が改善されてると嬉しいんだが #マリカワールド' },
+      { sent: 'positive', topic: 'オープンワールド感', likes: 1980, rp: 360, replies: 29, text: 'コースの脇道に隠しフォトスポット見つけた！競争だけじゃなくて観光モードでのんびり写真撮れるの、ゲーム苦手な家族も楽しめそうで神アプデすぎる #マリオカートワールド' },
+      { sent: 'negative', topic: '価格への賛否', likes: 1450, rp: 310, replies: 76, text: '家族分ソフトもう1本買うか迷う価格帯…。ローカル画面分割があるから1本で十分かな、オンライン対戦の持ち寄り文化がどうなるか様子見 #NintendoSwitch2' },
+      { sent: 'neutral', topic: 'アイテム運・バランス', likes: 980, rp: 140, replies: 38, text: '赤甲羅とサンダーの頻度がどう調整されるかで競技シーンの空気だいぶ変わりそう。まずは初動の環境メタ観察しよう #マリオカートワールド' }
+    ];
+
+    const TEMPLATES = {
+      positive: [
+        (n, t, kw, h) => `${n}の「${t.name}」、評判以上に良かった！特に${kw}のあたりが想像を超えてきて週末ずっと遊んでる ${h}`,
+        (n, t, kw, h) => `正直そこまで期待してなかったけど${n}触ってみたら${kw}で一気にハマった。${t.name}ほんと神すぎる ${h}`,
+        (n, t, kw, h) => `友達と${n}やりながら「${kw}ヤバくない？」ってずっと盛り上がってた。久々に時間忘れる体験だわ ${h}`,
+        (n, t, kw, h) => `${n}の${t.name}に関して言うなら、${kw}の完成度だけでも元が取れるレベル。SNSでクリップ伸びるのも納得 ${h}`,
+        (n, t, kw, h) => `今日の${n}ハイライト、${kw}が完璧に決まってテンション爆上がり。明日の仕事頑張れそう ${h}`
+      ],
+      neutral: [
+        (n, t, kw, h) => `${n}の「${t.name}」は賛否分かれそうだな〜。${kw}は面白いけど人によって好みが出るポイントだと思う ${h}`,
+        (n, t, kw, h) => `${n}を数時間触った感想。${kw}についてはもう少し様子見かな。今後のアプデや環境変化に期待 ${h}`,
+        (n, t, kw, h) => `TL見てると${n}の${t.name}、${kw}を評価する声と気にする声どっちも多いな。みんな実際どう感じてる？ ${h}`,
+        (n, t, kw, h) => `${n}、${kw}の仕様ちゃんと調べたら意外と奥深いことが分かった。もうちょっと検証してから判断する ${h}`
+      ],
+      negative: [
+        (n, t, kw, h) => `${n}自体は好きなのに「${t.name}」の${kw}だけがどうしても引っかかる…ここ改善されたら文句なしなんだけどな ${h}`,
+        (n, t, kw, h) => `うーん、${n}の${kw}ちょっと厳しい気がしてきた。${t.name}に関しては早めに公式の対応アナウンス欲しい ${h}`,
+        (n, t, kw, h) => `楽しみにしてた分、${n}の${kw}が気になって購買迷い中…。周囲のレポもう少し待ってから決めるか ${h}`,
+        (n, t, kw, h) => `今日${n}やってて${kw}で結構ストレス溜まった。${t.name}の不満点みんなも同じこと言ってるし改善希望 ${h}`
+      ]
+    };
+
+    const ALL_POSTS = [];
+    let postSeq = 1;
+
+    // Peak hour weights (more active 8, 12, 18-23)
+    const HOUR_WEIGHTS = [
+      2, 1, 1, 0.5, 0.5, 0.8, 1.5, 3,
+      4.5, 3, 2.8, 3.5, 5.5, 3.2, 2.6, 2.8,
+      3.5, 4.5, 6.2, 7.5, 8.8, 9.5, 9.0, 6.0
+    ];
+    const HOUR_CUM = [];
+    let hSum = 0;
+    HOUR_WEIGHTS.forEach(w => { hSum += w; HOUR_CUM.push(hSum); });
+    function sampleHour() {
+      const r = rng() * hSum;
+      for (let i = 0; i < 24; i++) {
+        if (r <= HOUR_CUM[i]) return i;
+      }
+      return 21;
+    }
+
+    function weightedPickSentiment(weights) {
+      const r = rng();
+      if (r < weights.positive) return 'positive';
+      if (r < weights.positive + weights.neutral) return 'neutral';
+      return 'negative';
+    }
+
+    function generatePostsForLeaf(leaf) {
+      // Base daily sample count
+      const baseDaily = Math.max(2, Math.round(leaf.volumeWeight * 3.0));
+      const spikeMap = new Map((leaf.spikes || []).map(s => [s.dayIdx, s]));
+
+      // First inject handcrafted showcase posts for mariokart_world
+      if (leaf.id === 'mariokart_world') {
+        MKW_HANDCRAFTED.forEach((hp, idx) => {
+          const dayIdx = [21, 21, 5, 12, 12, 21, 22, 27, 13, 26, 14, 23, 12, 20][idx % 14];
+          const [author, handle] = pick(NAMES);
+          const date = new Date(DATES[dayIdx]);
+          date.setHours(sampleHour(), randInt(0, 59), 0, 0);
+          ALL_POSTS.push({
+            id: `p_${postSeq++}`,
+            leafId: leaf.id,
+            author,
+            handle: `@${handle}`,
+            text: hp.text,
+            sentiment: hp.sent,
+            topic: hp.topic,
+            keyword: hp.topic,
+            dateKey: DATE_KEYS[dayIdx],
+            dayIdx,
+            timestamp: date.getTime(),
+            hour: date.getHours(),
+            likes: hp.likes,
+            reposts: hp.rp,
+            replies: hp.replies,
+            handcrafted: true
+          });
+        });
+      }
+
+      for (let dayIdx = 0; dayIdx < TOTAL_DAYS; dayIdx++) {
+        const spike = spikeMap.get(dayIdx);
+        const weekendBoost = (DATES[dayIdx].getDay() === 0 || DATES[dayIdx].getDay() === 6) ? 1.25 : 1.0;
+        const mult = (spike ? spike.mult : 1.0) * weekendBoost * rand(0.75, 1.3);
+        const count = Math.max(1, Math.round(baseDaily * mult));
+
+        for (let i = 0; i < count; i++) {
+          // Shift sentiment slightly on specific spike days
+          let sw = { ...leaf.sentWeights };
+          if (leaf.id === 'mariokart_world') {
+            if (dayIdx === 12 || dayIdx === 13) sw = { positive: 0.30, neutral: 0.28, negative: 0.42 };
+            if (dayIdx === 21 || dayIdx === 22) sw = { positive: 0.72, neutral: 0.18, negative: 0.10 };
+          }
+          const sent = weightedPickSentiment(sw);
+          const matchingTopics = leaf.topics.filter(t => t.sent === sent);
+          const topicObj = (matchingTopics.length && rng() < 0.7) ? pick(matchingTopics) : pick(leaf.topics);
+          const kw = pick(topicObj.keywords);
+          const hash = pick(leaf.hashtags) + (rng() < 0.35 ? ` ${pick(leaf.hashtags)}` : '');
+          const tpl = pick(TEMPLATES[sent]);
+          const text = tpl(leaf.name, topicObj, kw, hash);
+
+          const [author, handle] = pick(NAMES);
+          const hour = sampleHour();
+          const date = new Date(DATES[dayIdx]);
+          date.setHours(hour, randInt(0, 59), 0, 0);
+
+          // Power-law-ish engagement
+          const viral = rng() < 0.06 ? rand(8, 35) : 1;
+          const likes = Math.round(rand(8, 180) * viral);
+          const reposts = Math.round(likes * rand(0.12, 0.38));
+          const replies = Math.round(likes * rand(0.03, 0.12) * (sent === 'negative' ? 1.8 : 1.0));
+
+          ALL_POSTS.push({
+            id: `p_${postSeq++}`,
+            leafId: leaf.id,
+            author,
+            handle: `@${handle}`,
+            text,
+            sentiment: sent,
+            topic: topicObj.name,
+            keyword: kw,
+            dateKey: DATE_KEYS[dayIdx],
+            dayIdx,
+            timestamp: date.getTime(),
+            hour,
+            likes,
+            reposts,
+            replies,
+            handcrafted: false
+          });
+        }
+      }
+    }
+
+    Object.values(NODES).filter(n => n.level === 4).forEach(generatePostsForLeaf);
+    document.getElementById('sidebarTotalPosts').textContent = `${ALL_POSTS.length.toLocaleString()} 件`;
+
+    // =========================================================================
+    // 4. Dashboard State
+    // =========================================================================
+    const state = {
+      nodeId: 'game',       // current granularity node
+      days: 30,             // 7 | 14 | 30
+      trendMode: 'sentiment', // 'sentiment' | 'breakdown'
+      rightChartMode: 'donut', // 'donut' | 'hourly'
+      topicFilter: null,    // topic name or null
+      dateFilter: null,     // dateKey or null
+      sentFilter: 'all',    // 'all' | 'positive' | 'neutral' | 'negative'
+      search: '',
+      sort: 'engagement',
+      visibleLimit: 12,
+      expandedTree: new Set(['game', 'consumer', 'switch', 'mobile', 'pc'])
+    };
+
+    const charts = { trend: null, right: null, comp: null };
+
+    // =========================================================================
+    // 5. Data Helpers
+    // =========================================================================
+    function getWindowBounds() {
+      const endIdx = TOTAL_DAYS - 1;
+      const startIdx = Math.max(0, TOTAL_DAYS - state.days);
+      const prevEndIdx = startIdx - 1;
+      const prevStartIdx = Math.max(0, prevEndIdx - state.days + 1);
+      return { startIdx, endIdx, prevStartIdx, prevEndIdx };
+    }
+
+    function filterPostsForNode(nodeId, startIdx, endIdx) {
+      const leaves = new Set(getDescendantLeafIds(nodeId));
+      return ALL_POSTS.filter(p => leaves.has(p.leafId) && p.dayIdx >= startIdx && p.dayIdx <= endIdx);
+    }
+
+    function computeStats(posts) {
+      let pos = 0, neu = 0, neg = 0, likes = 0, reposts = 0, replies = 0;
+      for (const p of posts) {
+        if (p.sentiment === 'positive') pos++;
+        else if (p.sentiment === 'neutral') neu++;
+        else neg++;
+        likes += p.likes;
+        reposts += p.reposts;
+        replies += p.replies;
+      }
+      const total = posts.length;
+      const nss = total ? Math.round(((pos - neg) / total) * 100) : 0;
+      const avgEng = total ? Math.round((likes + reposts + replies) / total) : 0;
+      return { total, pos, neu, neg, nss, likes, reposts, replies, totalEng: likes + reposts + replies, avgEng };
+    }
+
+    function getDisplayPosts(nodePosts) {
+      let arr = nodePosts;
+      if (state.topicFilter) arr = arr.filter(p => p.topic === state.topicFilter);
+      if (state.dateFilter) arr = arr.filter(p => p.dateKey === state.dateFilter);
+      if (state.sentFilter !== 'all') arr = arr.filter(p => p.sentiment === state.sentFilter);
+      if (state.search.trim()) {
+        const q = state.search.trim().toLowerCase();
+        arr = arr.filter(p => p.text.toLowerCase().includes(q) || p.topic.toLowerCase().includes(q) || p.handle.toLowerCase().includes(q));
+      }
+      const sorted = [...arr];
+      if (state.sort === 'engagement') {
+        sorted.sort((a, b) => (b.likes + b.reposts * 2 + b.replies) - (a.likes + a.reposts * 2 + a.replies));
+      } else if (state.sort === 'newest') {
+        sorted.sort((a, b) => b.timestamp - a.timestamp);
+      } else if (state.sort === 'likes') {
+        sorted.sort((a, b) => b.likes - a.likes);
+      }
+      return sorted;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function levelMeta(level) {
+      return {
+        1: { label: 'L1 マクロ（業界）', cls: 'badge-l1' },
+        2: { label: 'L2 カテゴリ', cls: 'badge-l2' },
+        3: { label: 'L3 領域 / プラットフォーム', cls: 'badge-l3' },
+        4: { label: 'L4 ミクロ（個別タイトル）', cls: 'badge-l4' }
+      }[level];
+    }
+
+    // =========================================================================
+    // 6. Render Functions
+    // =========================================================================
+    function renderTree() {
+      const container = document.getElementById('hierarchyTree');
+      const { startIdx, endIdx } = getWindowBounds();
+      const countCache = {};
+      Object.keys(NODES).forEach(id => {
+        countCache[id] = filterPostsForNode(id, startIdx, endIdx).length * SCALE_FACTOR;
+      });
+
+      function buildBranch(nodeId, depth = 0) {
+        const node = NODES[nodeId];
+        const hasChildren = node.children.length > 0;
+        const expanded = state.expandedTree.has(nodeId);
+        const isActive = state.nodeId === nodeId;
+        const pad = depth * 12;
+
+        let html = `
+          <div class="flex items-center group" style="padding-left:${pad}px">
+            ${hasChildren ? `
+              <button data-toggle="${nodeId}" class="w-5 h-5 flex items-center justify-center text-slate-400 hover:text-slate-700 shrink-0 rounded">
+                <svg class="w-3 h-3 transition-transform ${expanded ? 'rotate-90' : ''}" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </button>
+            ` : `<span class="w-5 shrink-0 flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full" style="background:${node.color}"></span></span>`}
+            <button data-nav="${nodeId}" class="tree-item flex-1 flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left text-[13px] hover:bg-slate-100 transition min-w-0 ${isActive ? 'active' : 'text-slate-700'}">
+              <span class="truncate">${escapeHtml(node.name)}</span>
+              <span class="text-[10px] font-medium text-slate-400 shrink-0 tabular-nums">${(countCache[nodeId] / 1000).toFixed(1)}k</span>
+            </button>
+          </div>
+        `;
+        if (hasChildren && expanded) {
+          html += `<div class="space-y-0.5 mt-0.5">${node.children.map(cid => buildBranch(cid, depth + 1)).join('')}</div>`;
+        }
+        return html;
+      }
+
+      container.innerHTML = buildBranch('game', 0);
+
+      container.querySelectorAll('[data-toggle]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const id = btn.dataset.toggle;
+          if (state.expandedTree.has(id)) state.expandedTree.delete(id);
+          else state.expandedTree.add(id);
+          renderTree();
+        });
+      });
+
+      container.querySelectorAll('[data-nav]').forEach(btn => {
+        btn.addEventListener('click', () => navigateTo(btn.dataset.nav));
+      });
+    }
+
+    function renderHero(node, nodePosts, startIdx, endIdx) {
+      // Breadcrumb
+      const path = getAncestors(node.id);
+      const bcEl = document.getElementById('breadcrumbNav');
+      bcEl.innerHTML = path.map((p, i) => {
+        const isLast = i === path.length - 1;
+        const m = levelMeta(p.level);
+        return `
+          ${i > 0 ? `<svg class="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>` : ''}
+          <button data-nav="${p.id}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md transition ${isLast ? 'bg-slate-900 text-white font-semibold' : 'bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700'}">
+            <span class="text-[10px] opacity-75">L${p.level}</span>
+            <span>${escapeHtml(p.name)}</span>
+          </button>
+        `;
+      }).join('');
+      bcEl.querySelectorAll('[data-nav]').forEach(b => b.addEventListener('click', () => navigateTo(b.dataset.nav)));
+
+      // Title / Badges
+      const m = levelMeta(node.level);
+      const lvlBadge = document.getElementById('nodeLevelBadge');
+      lvlBadge.textContent = m.label;
+      lvlBadge.className = `px-2 py-0.5 rounded-md text-[11px] font-bold ${m.cls}`;
+      document.getElementById('nodeTitle').textContent = node.name;
+      document.getElementById('nodeDescription').textContent = node.description;
+
+      const rootCount = filterPostsForNode('game', startIdx, endIdx).length;
+      const sharePct = rootCount ? ((nodePosts.length / rootCount) * 100).toFixed(1) : '100.0';
+      document.getElementById('nodeShareBadge').textContent = node.level === 1 ? '業界全体 100%' : `ゲーム全体シェア ${sharePct}%`;
+      document.getElementById('dateRangeLabel').textContent = `${fmtMD(DATES[startIdx])} 〜 ${fmtMD(DATES[endIdx])}（${state.days}日間）`;
+
+      // Active Filters Chips
+      const chips = [];
+      if (state.topicFilter) chips.push({ key: 'topic', label: `トピック: ${state.topicFilter}` });
+      if (state.dateFilter) chips.push({ key: 'date', label: `日付: ${state.dateFilter.slice(5).replace('-', '/')}` });
+      if (state.sentFilter !== 'all') {
+        const sMap = { positive: '好意のみ', neutral: '中立のみ', negative: '懸念のみ' };
+        chips.push({ key: 'sent', label: sMap[state.sentFilter] });
+      }
+      const chipsEl = document.getElementById('activeFilterChips');
+      chipsEl.innerHTML = chips.map(c => `
+        <button data-clear="${c.key}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100">
+          ${escapeHtml(c.label)}
+          <span class="text-indigo-400">×</span>
+        </button>
+      `).join('');
+      chipsEl.querySelectorAll('[data-clear]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.dataset.clear;
+          if (k === 'topic') state.topicFilter = null;
+          if (k === 'date') state.dateFilter = null;
+          if (k === 'sent') state.sentFilter = 'all';
+          state.visibleLimit = 12;
+          updateFilteredViews();
+        });
+      });
+
+      // Drilldown Cards (Children if available, else Siblings)
+      const isLeaf = node.children.length === 0;
+      const targetIds = isLeaf ? NODES[node.parentId].children : node.children;
+      const titleEl = document.getElementById('drillSectionTitle');
+      titleEl.innerHTML = isLeaf
+        ? `<span>同階層のタイトル比較（${escapeHtml(NODES[node.parentId].name)} 内）</span>`
+        : `<span>サブ階層へドリルダウン（L${node.level} → L${node.level + 1}）</span>`;
+
+      const { prevStartIdx, prevEndIdx } = getWindowBounds();
+      const parentTotal = nodePosts.length || 1;
+      const siblingParentTotal = isLeaf ? filterPostsForNode(node.parentId, startIdx, endIdx).length || 1 : parentTotal;
+
+      const cardsEl = document.getElementById('drillCards');
+      cardsEl.innerHTML = targetIds.map(tid => {
+        const cn = NODES[tid];
+        const cp = filterPostsForNode(tid, startIdx, endIdx);
+        const st = computeStats(cp);
+        const prevCp = prevEndIdx >= prevStartIdx ? filterPostsForNode(tid, prevStartIdx, prevEndIdx) : [];
+        const diff = (prevCp.length > 0 && state.days <= 14)
+          ? Math.round(((cp.length - prevCp.length) / prevCp.length) * 100)
+          : null;
+        const share = ((cp.length / siblingParentTotal) * 100).toFixed(1);
+        const posW = st.total ? (st.pos / st.total) * 100 : 0;
+        const neuW = st.total ? (st.neu / st.total) * 100 : 0;
+        const negW = st.total ? (st.neg / st.total) * 100 : 0;
+        const isCurrent = tid === node.id;
+
+        return `
+          <button data-nav="${tid}" class="text-left p-3.5 rounded-xl border transition group ${isCurrent ? 'bg-indigo-50/70 border-indigo-400 ring-1 ring-indigo-300' : 'bg-slate-50/60 border-slate-200 hover:bg-white hover:border-indigo-300 hover:shadow-sm'}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${cn.color}"></span>
+                <span class="font-bold text-sm text-slate-900 truncate group-hover:text-indigo-700">${escapeHtml(cn.name)}</span>
+              </div>
+              <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 shrink-0 tabular-nums">${share}%</span>
+            </div>
+            <div class="mt-2.5 flex items-baseline justify-between">
+              <div class="text-base font-bold text-slate-900 tabular-nums">${(st.total * SCALE_FACTOR).toLocaleString()} <span class="text-[10px] font-normal text-slate-500">推定件</span></div>
+              ${diff !== null
+                ? `<span class="text-[11px] font-semibold ${diff >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${diff >= 0 ? '+' : ''}${diff}%</span>`
+                : `<span class="text-[11px] font-medium text-slate-500">NSS ${st.nss >= 0 ? '+' : ''}${st.nss}</span>`
+              }
+            </div>
+            <div class="mt-2 h-1.5 w-full rounded-full overflow-hidden flex bg-slate-200">
+              <div style="width:${posW}%" class="bg-emerald-500"></div>
+              <div style="width:${neuW}%" class="bg-slate-300"></div>
+              <div style="width:${negW}%" class="bg-rose-500"></div>
+            </div>
+          </button>
+        `;
+      }).join('');
+      cardsEl.querySelectorAll('[data-nav]').forEach(b => b.addEventListener('click', () => navigateTo(b.dataset.nav)));
+    }
+
+    function renderKPIs(node, nodePosts, startIdx, endIdx) {
+      const st = computeStats(nodePosts);
+      const { prevStartIdx, prevEndIdx } = getWindowBounds();
+      const canCompare = prevEndIdx >= prevStartIdx && state.days <= 14;
+      const prevPosts = canCompare ? filterPostsForNode(node.id, prevStartIdx, prevEndIdx) : [];
+      const prevSt = canCompare ? computeStats(prevPosts) : null;
+
+      // Also compare first half vs second half for 30d
+      const midIdx = Math.floor((startIdx + endIdx) / 2);
+      const h1 = computeStats(nodePosts.filter(p => p.dayIdx <= midIdx));
+      const h2 = computeStats(nodePosts.filter(p => p.dayIdx > midIdx));
+      const volDiff = prevSt && prevSt.total > 0
+        ? Math.round(((st.total - prevSt.total) / prevSt.total) * 100)
+        : (h1.total > 0 ? Math.round(((h2.total - h1.total) / h1.total) * 100) : 0);
+      const volDiffLabel = prevSt && prevSt.total > 0 ? `前期比` : `後半vs前半`;
+
+      const posPct = st.total ? ((st.pos / st.total) * 100).toFixed(1) : '0.0';
+      const negPct = st.total ? ((st.neg / st.total) * 100).toFixed(1) : '0.0';
+      const estVol = st.total * SCALE_FACTOR;
+      const estEng = st.totalEng * 22;
+
+      const cards = [
+        {
+          label: '推定総発話量（ポスト数）',
+          value: estVol.toLocaleString(),
+          unit: '件',
+          badge: `${volDiff >= 0 ? '▲' : '▼'} ${Math.abs(volDiff)}%`,
+          badgeCls: volDiff >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700',
+          sub: `${volDiffLabel}（サンプル収録 ${st.total.toLocaleString()}件）`,
+          accent: 'text-indigo-600'
+        },
+        {
+          label: 'ネット感情スコア (NSS)',
+          value: `${st.nss >= 0 ? '+' : ''}${st.nss}`,
+          unit: 'pt',
+          badge: `好意 ${posPct}%`,
+          badgeCls: 'bg-emerald-50 text-emerald-700',
+          sub: `ポジ ${posPct}% − ネガ ${negPct}%`,
+          accent: st.nss >= 30 ? 'text-emerald-600' : (st.nss >= 10 ? 'text-amber-600' : 'text-rose-600')
+        },
+        {
+          label: '推定エンゲージメント総計',
+          value: (estEng >= 10000 ? (estEng / 10000).toFixed(1) + '万' : estEng.toLocaleString()),
+          unit: '回',
+          badge: `平均 ${st.avgEng}/件`,
+          badgeCls: 'bg-blue-50 text-blue-700',
+          sub: `いいね・リポスト・返信合算`,
+          accent: 'text-slate-900'
+        },
+        {
+          label: '懸念・ネガティブ比率',
+          value: negPct,
+          unit: '%',
+          badge: Number(negPct) >= 24 ? '要注意水準' : (Number(negPct) >= 17 ? '議論あり' : '安定水準'),
+          badgeCls: Number(negPct) >= 24 ? 'bg-rose-50 text-rose-700' : (Number(negPct) >= 17 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'),
+          sub: `推定 ${(st.neg * SCALE_FACTOR).toLocaleString()}件の懸念・要望`,
+          accent: Number(negPct) >= 24 ? 'text-rose-600' : 'text-slate-900'
+        }
+      ];
+
+      document.getElementById('kpiGrid').innerHTML = cards.map(c => `
+        <div class="glass-card p-4 fade-in">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-medium text-slate-500">${c.label}</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${c.badgeCls}">${c.badge}</span>
+          </div>
+          <div class="mt-2.5 flex items-baseline gap-1">
+            <span class="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums ${c.accent}">${c.value}</span>
+            <span class="text-xs font-medium text-slate-500">${c.unit}</span>
+          </div>
+          <div class="mt-1.5 text-[11px] text-slate-400">${c.sub}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderTrendChart(node, nodePosts, startIdx, endIdx) {
+      const ctx = document.getElementById('trendChart');
+      const dayIndices = [];
+      for (let i = startIdx; i <= endIdx; i++) dayIndices.push(i);
+      const labels = dayIndices.map(i => fmtMD(DATES[i]));
+
+      const breakdownBtn = document.getElementById('trendBreakdownBtn');
+      breakdownBtn.textContent = node.children.length > 0 ? 'サブ比較' : '上位トピック比較';
+
+      if (charts.trend) charts.trend.destroy();
+
+      let datasets = [];
+      let isStacked = false;
+
+      if (state.trendMode === 'sentiment') {
+        isStacked = true;
+        const pos = dayIndices.map(() => 0);
+        const neu = dayIndices.map(() => 0);
+        const neg = dayIndices.map(() => 0);
+        const idxMap = new Map(dayIndices.map((d, i) => [d, i]));
+        nodePosts.forEach(p => {
+          const i = idxMap.get(p.dayIdx);
+          if (i === undefined) return;
+          if (p.sentiment === 'positive') pos[i] += SCALE_FACTOR;
+          else if (p.sentiment === 'neutral') neu[i] += SCALE_FACTOR;
+          else neg[i] += SCALE_FACTOR;
+        });
+        datasets = [
+          { label: '好意', data: pos, backgroundColor: '#10b981', borderRadius: 3, stack: 's' },
+          { label: '中立', data: neu, backgroundColor: '#cbd5e1', borderRadius: 3, stack: 's' },
+          { label: '懸念', data: neg, backgroundColor: '#f43f5e', borderRadius: 3, stack: 's' }
+        ];
+      } else {
+        // Line comparison: children OR top 4 topics (for L4)
+        const idxMap = new Map(dayIndices.map((d, i) => [d, i]));
+        if (node.children.length > 0) {
+          datasets = node.children.map(cid => {
+            const cn = NODES[cid];
+            const cLeaves = new Set(getDescendantLeafIds(cid));
+            const arr = dayIndices.map(() => 0);
+            nodePosts.forEach(p => {
+              if (!cLeaves.has(p.leafId)) return;
+              const i = idxMap.get(p.dayIdx);
+              if (i !== undefined) arr[i] += SCALE_FACTOR;
+            });
+            return {
+              type: 'line', label: cn.name, data: arr,
+              borderColor: cn.color, backgroundColor: cn.color + '20',
+              borderWidth: 2.5, tension: 0.35, pointRadius: 2.5, pointHoverRadius: 5, fill: false
+            };
+          });
+        } else {
+          const tCounts = {};
+          nodePosts.forEach(p => { tCounts[p.topic] = (tCounts[p.topic] || 0) + 1; });
+          const topTopics = Object.entries(tCounts).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]);
+          const palette = ['#4f46e5', '#10b981', '#f43f5e', '#f59e0b'];
+          datasets = topTopics.map((tp, ti) => {
+            const arr = dayIndices.map(() => 0);
+            nodePosts.forEach(p => {
+              if (p.topic !== tp) return;
+              const i = idxMap.get(p.dayIdx);
+              if (i !== undefined) arr[i] += SCALE_FACTOR;
+            });
+            return {
+              type: 'line', label: tp, data: arr,
+              borderColor: palette[ti], backgroundColor: palette[ti] + '20',
+              borderWidth: 2.5, tension: 0.35, pointRadius: 2.5, pointHoverRadius: 5, fill: false
+            };
+          });
+        }
+      }
+
+      charts.trend = new Chart(ctx, {
+        type: state.trendMode === 'sentiment' ? 'bar' : 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          onClick: (_, elements) => {
+            if (elements && elements.length > 0) {
+              const di = dayIndices[elements[0].index];
+              const dk = DATE_KEYS[di];
+              state.dateFilter = (state.dateFilter === dk) ? null : dk;
+              state.visibleLimit = 12;
+              updateFilteredViews();
+              showToast(state.dateFilter ? `${fmtMD(DATES[di])} のポストに絞り込みました` : '日付絞り込みを解除しました');
+            }
+          },
+          plugins: {
+            legend: { position: 'top', align: 'end', labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                footer: (items) => {
+                  if (state.trendMode === 'sentiment') {
+                    const sum = items.reduce((a, b) => a + b.parsed.y, 0);
+                    return `合計: ${sum.toLocaleString()} 件（クリックで該当日を表示）`;
+                  }
+                  return 'クリックで該当日のポストを表示';
+                }
+              }
+            }
+          },
+          scales: {
+            x: { stacked: isStacked, grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
+            y: { stacked: isStacked, beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 }, callback: v => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v } }
+          }
+        }
+      });
+
+      // Spike events bar
+      const leaves = getDescendantLeafIds(node.id);
+      const events = [];
+      leaves.forEach(lid => {
+        (NODES[lid].spikes || []).forEach(s => {
+          if (s.dayIdx >= startIdx && s.dayIdx <= endIdx) {
+            events.push({ ...s, leafName: NODES[lid].name, color: NODES[lid].color });
+          }
+        });
+      });
+      events.sort((a, b) => b.mult - a.mult);
+      const bar = document.getElementById('spikeEventsBar');
+      const topEvents = events.slice(0, 4);
+      if (topEvents.length) {
+        bar.innerHTML = `<span class="text-[11px] font-bold text-slate-500 shrink-0">主な急増イベント:</span>` +
+          topEvents.map(ev => `
+            <button data-daykey="${DATE_KEYS[ev.dayIdx]}" title="${escapeHtml(ev.detail)}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-[11px] text-slate-700 transition ${state.dateFilter === DATE_KEYS[ev.dayIdx] ? 'bg-indigo-50 border-indigo-400 text-indigo-800 font-semibold' : ''}">
+              <span class="w-1.5 h-1.5 rounded-full" style="background:${ev.color}"></span>
+              <span class="font-semibold">${fmtMD(DATES[ev.dayIdx])}</span>
+              <span>${escapeHtml(ev.label)}</span>
+              ${node.level < 4 ? `<span class="text-slate-400">(${escapeHtml(ev.leafName)})</span>` : ''}
+            </button>
+          `).join('');
+        bar.querySelectorAll('[data-daykey]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const dk = btn.dataset.daykey;
+            state.dateFilter = state.dateFilter === dk ? null : dk;
+            state.visibleLimit = 12;
+            updateFilteredViews();
+          });
+        });
+      } else {
+        bar.innerHTML = `<span class="text-[11px] text-slate-400">この期間内に登録された特異点イベントはありません</span>`;
+      }
+    }
+
+    function renderRightChart(nodePosts) {
+      const ctx = document.getElementById('rightSideChart');
+      const st = computeStats(nodePosts);
+      if (charts.right) charts.right.destroy();
+
+      if (state.rightChartMode === 'donut') {
+        charts.right = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: ['好意 (ポジティブ)', '中立・議論', '懸念 (ネガティブ)'],
+            datasets: [{
+              data: [st.pos * SCALE_FACTOR, st.neu * SCALE_FACTOR, st.neg * SCALE_FACTOR],
+              backgroundColor: ['#10b981', '#cbd5e1', '#f43f5e'],
+              borderWidth: 2, borderColor: '#ffffff', hoverOffset: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '66%',
+            onClick: (_, elements) => {
+              if (!elements.length) return;
+              const map = ['positive', 'neutral', 'negative'];
+              const target = map[elements[0].index];
+              state.sentFilter = state.sentFilter === target ? 'all' : target;
+              state.visibleLimit = 12;
+              updateFilteredViews();
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (c) => {
+                    const total = st.total * SCALE_FACTOR || 1;
+                    return ` ${c.label}: ${c.parsed.toLocaleString()}件 (${((c.parsed / total) * 100).toFixed(1)}%)`;
+                  }
+                }
+              }
+            }
+          }
+        });
+      } else {
+        const hours = Array(24).fill(0);
+        nodePosts.forEach(p => { hours[p.hour] += SCALE_FACTOR; });
+        charts.right = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: hours.map((_, h) => `${h}時`),
+            datasets: [{
+              label: '推定発話量',
+              data: hours,
+              backgroundColor: hours.map((_, h) => (h >= 19 && h <= 23) ? '#4f46e5' : '#94a3b8'),
+              borderRadius: 3
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { font: { size: 9 }, maxTicksLimit: 12 } },
+              y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 9 } } }
+            }
+          }
+        });
+      }
+
+      const posPct = st.total ? ((st.pos / st.total) * 100).toFixed(1) : '0.0';
+      const neuPct = st.total ? ((st.neu / st.total) * 100).toFixed(1) : '0.0';
+      const negPct = st.total ? ((st.neg / st.total) * 100).toFixed(1) : '0.0';
+      const legEl = document.getElementById('sentimentLegendDetails');
+      legEl.innerHTML = [
+        { k: 'positive', label: '好意・期待', pct: posPct, cnt: st.pos * SCALE_FACTOR, dot: 'bg-emerald-500' },
+        { k: 'neutral', label: '中立・議論', pct: neuPct, cnt: st.neu * SCALE_FACTOR, dot: 'bg-slate-300' },
+        { k: 'negative', label: '懸念・要望', pct: negPct, cnt: st.neg * SCALE_FACTOR, dot: 'bg-rose-500' }
+      ].map(row => `
+        <button data-sentclick="${row.k}" class="w-full flex items-center justify-between px-2 py-1 rounded-lg hover:bg-slate-50 transition ${state.sentFilter === row.k ? 'bg-indigo-50 ring-1 ring-indigo-200' : ''}">
+          <span class="flex items-center gap-2 text-slate-700 font-medium"><i class="w-2.5 h-2.5 rounded-full ${row.dot}"></i>${row.label}</span>
+          <span class="tabular-nums text-slate-600"><strong class="text-slate-900">${row.pct}%</strong> (${row.cnt.toLocaleString()}件)</span>
+        </button>
+      `).join('');
+      legEl.querySelectorAll('[data-sentclick]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const s = btn.dataset.sentclick;
+          state.sentFilter = state.sentFilter === s ? 'all' : s;
+          state.visibleLimit = 12;
+          updateFilteredViews();
+        });
+      });
+    }
+
+    function renderCompositionChart(node, nodePosts) {
+      const ctx = document.getElementById('compositionChart');
+      if (charts.comp) charts.comp.destroy();
+
+      let labels = [];
+      let posData = [], neuData = [], negData = [];
+      const isChildMode = node.children.length > 0;
+
+      document.getElementById('compositionTitle').textContent = isChildMode
+        ? `サブ階層別センチメント構成（${node.name} 配下）`
+        : `トピック別センチメント構成（${node.name}）`;
+      document.getElementById('compositionSubtitle').textContent = isChildMode
+        ? 'バーをクリックすると該当サブ階層へドリルダウンできます'
+        : 'バーをクリックすると該当トピックのXポストへ絞り込みます';
+
+      let clickTargets = [];
+
+      if (isChildMode) {
+        const items = node.children.map(cid => {
+          const leaves = new Set(getDescendantLeafIds(cid));
+          const sub = nodePosts.filter(p => leaves.has(p.leafId));
+          const st = computeStats(sub);
+          return { id: cid, label: NODES[cid].name, st };
+        }).sort((a, b) => b.st.total - a.st.total);
+        labels = items.map(i => i.label);
+        posData = items.map(i => i.st.pos * SCALE_FACTOR);
+        neuData = items.map(i => i.st.neu * SCALE_FACTOR);
+        negData = items.map(i => i.st.neg * SCALE_FACTOR);
+        clickTargets = items.map(i => ({ type: 'node', value: i.id }));
+      } else {
+        const map = {};
+        nodePosts.forEach(p => {
+          if (!map[p.topic]) map[p.topic] = { pos: 0, neu: 0, neg: 0, total: 0 };
+          map[p.topic].total++;
+          if (p.sentiment === 'positive') map[p.topic].pos++;
+          else if (p.sentiment === 'neutral') map[p.topic].neu++;
+          else map[p.topic].neg++;
+        });
+        const items = Object.entries(map).sort((a, b) => b[1].total - a[1].total).slice(0, 8);
+        labels = items.map(([k]) => k);
+        posData = items.map(([, v]) => v.pos * SCALE_FACTOR);
+        neuData = items.map(([, v]) => v.neu * SCALE_FACTOR);
+        negData = items.map(([, v]) => v.neg * SCALE_FACTOR);
+        clickTargets = items.map(([k]) => ({ type: 'topic', value: k }));
+      }
+
+      charts.comp = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: '好意', data: posData, backgroundColor: '#10b981', stack: 's', borderRadius: 2 },
+            { label: '中立', data: neuData, backgroundColor: '#cbd5e1', stack: 's', borderRadius: 2 },
+            { label: '懸念', data: negData, backgroundColor: '#f43f5e', stack: 's', borderRadius: 2 }
+          ]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (!elements.length) return;
+            const target = clickTargets[elements[0].index];
+            if (target.type === 'node') {
+              navigateTo(target.value);
+            } else {
+              state.topicFilter = state.topicFilter === target.value ? null : target.value;
+              state.visibleLimit = 12;
+              updateFilteredViews();
+              document.getElementById('postsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          },
+          plugins: {
+            legend: { position: 'top', align: 'end', labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } }
+          },
+          scales: {
+            x: { stacked: true, beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 }, callback: v => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v } },
+            y: { stacked: true, grid: { display: false }, ticks: { font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function renderTopicClusters(node, nodePosts) {
+      const map = {};
+      nodePosts.forEach(p => {
+        if (!map[p.topic]) {
+          map[p.topic] = { topic: p.topic, count: 0, pos: 0, neu: 0, neg: 0, keywords: new Map(), leafName: NODES[p.leafId].name };
+        }
+        const m = map[p.topic];
+        m.count++;
+        if (p.sentiment === 'positive') m.pos++;
+        else if (p.sentiment === 'neutral') m.neu++;
+        else m.neg++;
+        m.keywords.set(p.keyword, (m.keywords.get(p.keyword) || 0) + 1);
+      });
+
+      const list = Object.values(map).sort((a, b) => b.count - a.count).slice(0, 10);
+      const maxCount = list[0]?.count || 1;
+
+      const el = document.getElementById('topicClusterGrid');
+      el.innerHTML = list.map(item => {
+        const posRatio = item.pos / item.count;
+        const negRatio = item.neg / item.count;
+        const tone = negRatio >= 0.42 ? 'neg' : (posRatio >= 0.5 ? 'pos' : 'neu');
+        const dotCls = tone === 'pos' ? 'bg-emerald-500' : (tone === 'neg' ? 'bg-rose-500' : 'bg-slate-400');
+        const barCls = tone === 'pos' ? 'bg-emerald-500/80' : (tone === 'neg' ? 'bg-rose-500/80' : 'bg-indigo-400/80');
+        const topKws = [...item.keywords.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => k);
+        const isActive = state.topicFilter === item.topic;
+        const barW = Math.round((item.count / maxCount) * 100);
+
+        return `
+          <button data-topic="${escapeHtml(item.topic)}" class="w-full text-left p-2.5 rounded-xl border transition ${isActive ? 'bg-indigo-50 border-indigo-400 ring-1 ring-indigo-300' : 'bg-slate-50/70 border-slate-200 hover:bg-white hover:border-indigo-300'}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <i class="w-2 h-2 rounded-full shrink-0 ${dotCls}"></i>
+                <span class="text-xs font-bold text-slate-900 truncate">${escapeHtml(item.topic)}</span>
+                ${node.level < 4 ? `<span class="text-[10px] text-slate-400 truncate hidden sm:inline">(${escapeHtml(item.leafName)})</span>` : ''}
+              </div>
+              <span class="text-xs font-semibold text-slate-700 tabular-nums shrink-0">${(item.count * SCALE_FACTOR).toLocaleString()}件</span>
+            </div>
+            <div class="mt-1.5 h-1.5 w-full bg-slate-200/70 rounded-full overflow-hidden">
+              <div class="h-full rounded-full ${barCls}" style="width:${barW}%"></div>
+            </div>
+            <div class="mt-1.5 flex flex-wrap gap-1">
+              ${topKws.map(kw => `<span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] text-slate-600">#${escapeHtml(kw)}</span>`).join('')}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      el.querySelectorAll('[data-topic]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tp = btn.dataset.topic;
+          state.topicFilter = state.topicFilter === tp ? null : tp;
+          state.visibleLimit = 12;
+          updateFilteredViews();
+          document.getElementById('postsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+    }
+
+    function renderInsights(node) {
+      document.getElementById('insightTargetName').textContent = node.name;
+      const meta = {
+        trend: { label: 'トレンド要因', badge: 'bg-indigo-100 text-indigo-800', border: 'border-t-indigo-500', icon: '📈' },
+        insight: { label: 'ユーザーインサイト', badge: 'bg-emerald-100 text-emerald-800', border: 'border-t-emerald-500', icon: '💡' },
+        risk: { label: '懸念・改善要望', badge: 'bg-rose-100 text-rose-800', border: 'border-t-rose-500', icon: '⚠️' },
+        action: { label: '企画・マーケ示唆', badge: 'bg-amber-100 text-amber-800', border: 'border-t-amber-500', icon: '🎯' }
+      };
+
+      document.getElementById('insightsGrid').innerHTML = (node.insights || []).map(ins => {
+        const m = meta[ins.type] || meta.insight;
+        return `
+          <article class="rounded-xl border border-slate-200 border-t-4 ${m.border} bg-slate-50/40 p-4 flex flex-col justify-between gap-3 fade-in">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${m.badge}">${m.icon} ${m.label}</span>
+                <span class="text-[10px] font-semibold text-slate-500">${escapeHtml(ins.metric)}</span>
+              </div>
+              <h4 class="text-[13px] font-bold text-slate-900 leading-snug mb-1.5">${escapeHtml(ins.title)}</h4>
+              <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(ins.body)}</p>
+            </div>
+            ${ins.topic ? `
+              <button data-instopic="${escapeHtml(ins.topic)}" class="self-start inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 transition">
+                関連ポスト（${escapeHtml(ins.topic)}）を見る →
+              </button>
+            ` : ''}
+          </article>
+        `;
+      }).join('');
+
+      document.querySelectorAll('[data-instopic]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.topicFilter = btn.dataset.instopic;
+          state.visibleLimit = 12;
+          updateFilteredViews();
+          document.getElementById('postsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+    }
+
+    function highlightPostText(text) {
+      let safe = escapeHtml(text);
+      // Highlight hashtags
+      safe = safe.replace(/(#[^\s#]+)/g, '<span class="text-indigo-600 font-medium">$1</span>');
+      // Highlight search query
+      if (state.search.trim()) {
+        const q = state.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        safe = safe.replace(new RegExp(`(${q})`, 'gi'), '<mark class="hl">$1</mark>');
+      }
+      return safe;
+    }
+
+    function renderPosts(nodePosts) {
+      const filtered = getDisplayPosts(nodePosts);
+      document.getElementById('postCountBadge').textContent = `${filtered.length.toLocaleString()} 件表示`;
+
+      const listEl = document.getElementById('postsList');
+      const emptyEl = document.getElementById('postsEmpty');
+      const moreBtn = document.getElementById('loadMoreBtn');
+
+      if (!filtered.length) {
+        listEl.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        moreBtn.classList.add('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      const slice = filtered.slice(0, state.visibleLimit);
+      const sentMeta = {
+        positive: { label: '好意', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+        neutral: { label: '中立', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+        negative: { label: '懸念', cls: 'bg-rose-50 text-rose-700 border-rose-200' }
+      };
+
+      listEl.innerHTML = slice.map(p => {
+        const sm = sentMeta[p.sentiment];
+        const leaf = NODES[p.leafId];
+        const d = new Date(p.timestamp);
+        const dtStr = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        const initials = p.author.slice(0, 1);
+
+        return `
+          <article class="rounded-xl border border-slate-200 bg-white p-4 hover:border-slate-300 transition flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0" style="background:${leaf.color}">${escapeHtml(initials)}</div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(p.author)}</div>
+                    <div class="text-[11px] text-slate-400 truncate">${escapeHtml(p.handle)} · ${dtStr}</div>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${sm.cls}">${sm.label}</span>
+              </div>
+              <p class="mt-2.5 text-[13px] text-slate-800 leading-relaxed break-words">${highlightPostText(p.text)}</p>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button data-leafjump="${leaf.id}" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 font-medium text-slate-600 transition">${escapeHtml(leaf.name)}</button>
+                <button data-tpjump="${escapeHtml(p.topic)}" class="px-1.5 py-0.5 rounded bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 font-medium transition">${escapeHtml(p.topic)}</button>
+                ${p.handcrafted ? `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold text-[10px]">注目ポスト</span>` : ''}
+              </div>
+              <div class="flex items-center gap-3 tabular-nums">
+                <span title="返信">💬 ${p.replies.toLocaleString()}</span>
+                <span title="リポスト">🔁 ${p.reposts.toLocaleString()}</span>
+                <span title="いいね">❤️ ${p.likes.toLocaleString()}</span>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-leafjump]').forEach(b => b.addEventListener('click', () => navigateTo(b.dataset.leafjump)));
+      listEl.querySelectorAll('[data-tpjump]').forEach(b => b.addEventListener('click', () => {
+        state.topicFilter = b.dataset.tpjump;
+        state.visibleLimit = 12;
+        updateFilteredViews();
+      }));
+
+      if (filtered.length > state.visibleLimit) {
+        moreBtn.classList.remove('hidden');
+        moreBtn.textContent = `さらに表示（残り ${filtered.length - state.visibleLimit} 件）`;
+      } else {
+        moreBtn.classList.add('hidden');
+      }
+    }
+
+    function syncFilterButtons() {
+      document.querySelectorAll('.period-btn').forEach(b => {
+        const active = Number(b.dataset.days) === state.days;
+        b.className = `period-btn px-2.5 py-1 rounded-md transition ${active ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+      });
+      document.querySelectorAll('.trend-mode-btn').forEach(b => {
+        const active = b.dataset.mode === state.trendMode;
+        b.className = `trend-mode-btn px-2.5 py-1 rounded-md transition ${active ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+      });
+      document.querySelectorAll('.right-chart-btn').forEach(b => {
+        const active = b.dataset.mode === state.rightChartMode;
+        b.className = `right-chart-btn px-2 py-1 rounded-md transition ${active ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+      });
+      document.querySelectorAll('.sent-filter-btn').forEach(b => {
+        const active = b.dataset.sent === state.sentFilter;
+        const base = b.dataset.sent === 'positive' ? 'text-emerald-700' : (b.dataset.sent === 'negative' ? 'text-rose-700' : 'text-slate-600');
+        b.className = `sent-filter-btn px-2.5 py-1 rounded-md transition ${active ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200' : `${base} hover:bg-white/60`}`;
+      });
+    }
+
+    function updateFilteredViews() {
+      const node = NODES[state.nodeId];
+      const { startIdx, endIdx } = getWindowBounds();
+      const nodePosts = filterPostsForNode(state.nodeId, startIdx, endIdx);
+      syncFilterButtons();
+      renderHero(node, nodePosts, startIdx, endIdx);
+      renderTrendChart(node, nodePosts, startIdx, endIdx);
+      renderRightChart(nodePosts);
+      renderTopicClusters(node, nodePosts);
+      renderPosts(nodePosts);
+    }
+
+    function renderAll() {
+      const node = NODES[state.nodeId];
+      const { startIdx, endIdx } = getWindowBounds();
+      const nodePosts = filterPostsForNode(state.nodeId, startIdx, endIdx);
+
+      // Ensure ancestors are expanded in sidebar tree
+      getAncestors(node.id).forEach(a => state.expandedTree.add(a.id));
+
+      syncFilterButtons();
+      renderTree();
+      renderHero(node, nodePosts, startIdx, endIdx);
+      renderKPIs(node, nodePosts, startIdx, endIdx);
+      renderTrendChart(node, nodePosts, startIdx, endIdx);
+      renderRightChart(nodePosts);
+      renderCompositionChart(node, nodePosts);
+      renderTopicClusters(node, nodePosts);
+      renderInsights(node);
+      renderPosts(nodePosts);
+    }
+
+    function navigateTo(nodeId) {
+      if (!NODES[nodeId]) return;
+      state.nodeId = nodeId;
+      state.topicFilter = null;
+      state.dateFilter = null;
+      state.visibleLimit = 12;
+      renderAll();
+      closeMobileSidebar();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // 7. Event Wiring
+    // =========================================================================
+    document.querySelectorAll('.period-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.days = Number(btn.dataset.days);
+        state.dateFilter = null;
+        state.visibleLimit = 12;
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll('.trend-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.trendMode = btn.dataset.mode;
+        const { startIdx, endIdx } = getWindowBounds();
+        syncFilterButtons();
+        renderTrendChart(NODES[state.nodeId], filterPostsForNode(state.nodeId, startIdx, endIdx), startIdx, endIdx);
+      });
+    });
+
+    document.querySelectorAll('.right-chart-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.rightChartMode = btn.dataset.mode;
+        const { startIdx, endIdx } = getWindowBounds();
+        syncFilterButtons();
+        renderRightChart(filterPostsForNode(state.nodeId, startIdx, endIdx));
+      });
+    });
+
+    document.querySelectorAll('.sent-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.sentFilter = btn.dataset.sent;
+        state.visibleLimit = 12;
+        updateFilteredViews();
+      });
+    });
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      state.search = e.target.value;
+      state.visibleLimit = 12;
+      const { startIdx, endIdx } = getWindowBounds();
+      renderPosts(filterPostsForNode(state.nodeId, startIdx, endIdx));
+    });
+
+    document.getElementById('sortSelect').addEventListener('change', (e) => {
+      state.sort = e.target.value;
+      const { startIdx, endIdx } = getWindowBounds();
+      renderPosts(filterPostsForNode(state.nodeId, startIdx, endIdx));
+    });
+
+    document.getElementById('loadMoreBtn').addEventListener('click', () => {
+      state.visibleLimit += 12;
+      const { startIdx, endIdx } = getWindowBounds();
+      renderPosts(filterPostsForNode(state.nodeId, startIdx, endIdx));
+    });
+
+    document.getElementById('jumpExampleBtn').addEventListener('click', () => {
+      navigateTo('mariokart_world');
+      showToast('「ゲーム → コンシューマーゲーム → 任天堂スイッチ → マリオカートワールド」へ遷移しました');
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const { startIdx, endIdx } = getWindowBounds();
+      const rows = getDisplayPosts(filterPostsForNode(state.nodeId, startIdx, endIdx));
+      const header = ['date', 'title', 'topic', 'sentiment', 'handle', 'likes', 'reposts', 'replies', 'text'];
+      const csv = [
+        header.join(','),
+        ...rows.map(r => [
+          r.dateKey,
+          NODES[r.leafId].name,
+          r.topic,
+          r.sentiment,
+          r.handle,
+          r.likes,
+          r.reposts,
+          r.replies,
+          `"${r.text.replace(/"/g, '""')}"`
+        ].join(','))
+      ].join('\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `x_analytics_${state.nodeId}_${state.days}d.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`${rows.length} 件のデータをCSV出力しました`);
+    });
+
+    // Mobile Sidebar
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('sidebarOverlay');
+    function openMobileSidebar() {
+      sidebar.classList.remove('-translate-x-full');
+      overlay.classList.remove('hidden');
+    }
+    function closeMobileSidebar() {
+      sidebar.classList.add('-translate-x-full');
+      overlay.classList.add('hidden');
+    }
+    document.getElementById('mobileMenuBtn').addEventListener('click', openMobileSidebar);
+    document.getElementById('closeSidebarBtn').addEventListener('click', closeMobileSidebar);
+    overlay.addEventListener('click', closeMobileSidebar);
+
+    // Boot
+    renderAll();
+  </script>
+</body>
+</html>
+```
+
+### 主な実装ポイント・見どころ
+1. **マクロ〜ミクロの4階層ドリルダウン（L1 → L2 → L3 → L4）**
+   - 左サイドバーの階層ツリー、上部のパンくずリスト、ドリルダウンカード、サブ階層比較グラフのバー、ヘッダーの **「例：マリオカートワールドへ」** ボタンのいずれからもシームレスに粒度遷移できます。
+   - L1〜L3の数値は配下L4タイトルのダミーポストから動的にロールアップ集計しているため、粒度を切り替えてもシェアや件数の整合性が保たれます。
+2. **多面的なデータ可視化とクロスフィルタリング**
+   - **発話量推移チャート**：「感情別推移（積み上げ棒）」と「サブ比較 / 上位トピック比較（折れ線）」を切替可能。日付バーや下部の「急増イベント」チップをクリックすると、該当日のポストに絞り込めます。
+   - **感情極性・発話ピーク**：ドーナツグラフ（感情比）と24時間分布（時間帯）を切替可能。
+   - **トピック別センチメント構造**：L1〜L3ではサブ階層比較、L4では個別タイトル内の発話トピック別構造へ自動で切り替わります。
+   - **主要トピック・共起キーワード**：クリックで下のXポスト一覧と連動してフィルタ。
+3. **粒度に応じた構造化インサイト＆エビデンスXポスト**
+   - 「トレンド要因」「ユーザーインサイト」「懸念・改善要望」「企画・マーケ示唆」の4観点で各階層ごとの示唆を表示。
+   - 関連ポストの検索・感情フィルタ・並び替え・CSVエクスポート機能も備えています（マリオカートワールドは実機レポ解禁日や価格議論日などストーリー性のあるスパイク＋専用ポストを収録）。

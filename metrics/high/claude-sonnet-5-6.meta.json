@@ -1,0 +1,25 @@
+{
+ "model": "claude-sonnet-5-6",
+ "max_tokens": 128000,
+ "effort": "high",
+ "elapsed_s": 198.7,
+ "ttft_s": 91.9,
+ "usage": {
+  "input_tokens": 262,
+  "cache_creation_input_tokens": 0,
+  "cache_read_input_tokens": 0,
+  "cache_creation": {
+   "ephemeral_5m_input_tokens": 0,
+   "ephemeral_1h_input_tokens": 0
+  },
+  "output_tokens": 34833,
+  "service_tier": "standard",
+  "inference_geo": "global",
+  "speed": "standard",
+  "output_tokens_details": {
+   "thinking_tokens": 13617
+  },
+  "stop_reason": "end_turn"
+ },
+ "chars": 33765
+}

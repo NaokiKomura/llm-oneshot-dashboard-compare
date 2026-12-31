@@ -1,0 +1,24 @@
+{
+ "model": "gpt-6.3-astra",
+ "max_tokens": null,
+ "effort": "high",
+ "elapsed_s": 518.1,
+ "ttft_s": 143.4,
+ "usage": {
+  "input_tokens": 208,
+  "input_tokens_details": {
+   "cached_tokens": 0,
+   "cache_write_tokens": 0,
+   "cache_write_tokens_details": {
+    "ttl_30m_tokens": 0,
+    "ttl_12h_tokens": 0
+   }
+  },
+  "output_tokens": 31028,
+  "output_tokens_details": {
+   "reasoning_tokens": 4173
+  },
+  "total_tokens": 31236
+ },
+ "chars": 75595
+}
