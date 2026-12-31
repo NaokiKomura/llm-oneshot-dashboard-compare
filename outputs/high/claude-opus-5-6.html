@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ゲーム発話ダッシュボード（ダミーデータ）</title>
+<style>
+:root{
+  --ink:#17202e; --sub:#5a6575; --line:#d8dde4; --soft:#edf0f3; --bg:#f3f5f7; --panel:#fff;
+  --vol:#2f4b7c; --pos:#0f8b8d; --neg:#d4502f; --neu:#b9c1cc; --mark:#ffd84d;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "Hiragino Sans","Noto Sans JP","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--vol);outline-offset:2px}
+.wrap{max-width:1480px;margin:0 auto;padding:0 20px}
+header{background:var(--ink);color:#fff}
+header .wrap{display:flex;align-items:center;gap:14px;padding-top:12px;padding-bottom:12px;flex-wrap:wrap}
+h1{font-size:17px;margin:0;font-weight:700}
+.dummy{background:var(--mark);color:var(--ink);font-size:12px;font-weight:700;padding:1px 8px}
+header .csv{margin-left:auto;border:1px solid #66738a;padding:5px 12px;border-radius:3px;font-size:13px}
+header .csv:hover{background:#2b384d}
+.bar{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;padding-top:9px;padding-bottom:9px}
+.crumbs{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px}
+.crumbs button{color:var(--sub);font-size:14px}
+.crumbs button:hover{color:var(--ink);text-decoration:underline}
+.crumbs .now{font-size:19px;font-weight:700;background:linear-gradient(transparent 62%,var(--mark) 62%);padding:0 3px}
+.crumbs i{color:#9aa5b3;font-style:normal}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:#fff}
+.seg button{padding:4px 11px;font-size:12.5px;border-left:1px solid var(--line);white-space:nowrap}
+.seg button:first-child{border-left:0}
+.seg button:hover{background:var(--soft)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.bar .seg{margin-left:auto}
+.chips{display:flex;gap:6px;flex-wrap:wrap;flex-basis:100%}
+.chips:empty{display:none}
+.chips button{background:var(--mark);font-size:12.5px;padding:2px 9px;border-radius:3px}
+.chips button.clear{background:none;text-decoration:underline;color:var(--sub)}
+main{padding-top:16px;padding-bottom:40px;display:grid;gap:14px}
+main>*{min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:14px 16px;min-width:0}
+.ph{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin-bottom:10px}
+.ph h2{font-size:15px;margin:0;font-weight:700}
+.ph p{margin:0;color:var(--sub);font-size:12px}
+.ph .seg{margin-left:auto}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.g21{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(320px,1fr);gap:14px}
+.g32{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px}
+
+/* 粒度ナビ */
+.navscroll{overflow-x:auto}
+.nav{display:grid;grid-template-columns:repeat(4,minmax(215px,1fr));min-width:880px}
+.nc{border-left:1px solid var(--line);padding:0 10px;min-width:0}
+.nc:first-child{border-left:0;padding-left:0}
+.nc:last-child{padding-right:0}
+.nc h3{margin:0 0 5px;font-size:12.5px;color:var(--sub);font-weight:600;padding:0 6px}
+.nc-list{height:226px;overflow-y:auto}
+.ni{display:grid;grid-template-columns:minmax(0,1fr) auto 54px;gap:8px;width:100%;padding:4px 6px 7px;position:relative;align-items:baseline;font-size:13px;border-radius:2px}
+.ni:hover{background:var(--soft)}
+.ni.on{background:var(--mark)}
+.ni .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ni .v{font-weight:600}
+.ni .d{font-size:11.5px;color:var(--sub);text-align:right}
+.ni.on .d{color:var(--ink)}
+.ni .b{position:absolute;left:6px;bottom:2px;height:3px;background:var(--vol);max-width:calc(100% - 12px)}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);padding:12px 0}
+.kpi{padding:0 18px;border-left:1px solid var(--line)}
+.kpi:first-child{border-left:0}
+.kpi .l{font-size:12.5px;color:var(--sub)}
+.kpi .n{font-size:27px;font-weight:700;line-height:1.3}
+.kpi .n small{font-size:14px;font-weight:600}
+.kpi .c{font-size:12px;color:var(--sub)}
+
+.legend{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:12px;color:var(--sub);min-height:20px}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+.events{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;margin-top:6px}
+.events button:hover{text-decoration:underline}
+.events b{display:inline-block;width:17px;height:17px;line-height:17px;border-radius:50%;background:var(--ink);color:#fff;font-size:10.5px;text-align:center;margin-right:5px}
+svg{display:block;width:100%;overflow:visible}
+svg text{font-family:inherit}
+.hit{fill:transparent;cursor:pointer}
+.hit:hover{fill:rgba(23,32,46,.07)}
+
+.ins{display:grid;gap:0}
+.in{padding:11px 0;border-top:1px solid var(--line)}
+.in:first-child{border-top:0;padding-top:0}
+.in h3{margin:0 0 3px;font-size:14px;line-height:1.5}
+.in p{margin:0;font-size:12.5px;color:#3c4757}
+.in .hyp{margin-top:4px;padding-left:9px;border-left:3px solid var(--mark)}
+.link{color:var(--vol);font-size:12.5px;text-decoration:underline;margin-top:4px}
+
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:640px}
+th{font-weight:600;font-size:12px;color:var(--sub);text-align:left;padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid var(--soft);white-space:nowrap}
+.r{text-align:right}
+tr.on td{background:#fff6d3}
+td button{font-weight:600}
+td button:hover{text-decoration:underline}
+.sb{display:flex;height:9px;width:110px;background:var(--soft)}
+.sb i{display:block;height:100%}
+
+.ts{display:grid;gap:3px}
+.tsr{display:grid;grid-template-columns:150px 1fr 1fr 62px;align-items:center;font-size:12.5px;gap:2px}
+.tsr>button:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 5px}
+.tsr>button:first-child:hover{text-decoration:underline}
+.tsr.on>button:first-child{background:var(--mark)}
+.half{height:20px;background:var(--soft);display:flex;align-items:center;font-size:11px;width:100%}
+.half i{height:100%;display:block}
+.half span{padding:0 5px;color:var(--sub)}
+.half.l{flex-direction:row-reverse}
+.half:hover{outline:1px solid var(--sub)}
+.tsh{color:var(--sub);font-size:12px}
+
+.ty{display:grid;gap:8px}
+.tyr{display:block;width:100%;padding:3px 6px;border-radius:2px}
+.tyr:hover{background:var(--soft)}
+.tyr.on{background:var(--mark)}
+.tyr .t{display:flex;justify-content:space-between;font-size:13px}
+.tyr .t span{color:var(--sub);font-size:12px}
+.tyr.on .t span{color:var(--ink)}
+.tyr .tr{height:8px;background:var(--soft);margin-top:2px}
+.tyr .tr i{display:block;height:100%;background:var(--vol)}
+
+.wl{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.w{display:grid;grid-template-columns:minmax(0,1fr) auto 56px;gap:8px;width:100%;padding:5px 6px;border-bottom:1px solid var(--soft);font-size:13px;align-items:center}
+.w:hover{background:var(--soft)}
+.w.on{background:var(--mark)}
+.w .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.w .m{font-size:12px;color:var(--sub);white-space:nowrap}
+.w .sb{width:56px}
+
+.mx{display:grid;grid-template-columns:150px repeat(5,minmax(44px,1fr));gap:2px;font-size:12px;min-width:430px}
+.mx .h{text-align:center;color:var(--sub);line-height:1.35;padding-bottom:3px}
+.mx .h b{display:block;color:var(--ink);font-size:13px}
+.mx .rn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 0}
+.mx button{text-align:center;padding:3px 0}
+.mx button:hover,.mx button.on{outline:2px solid var(--ink);outline-offset:-2px}
+.gen{display:flex;margin-top:12px;height:24px;font-size:12px;color:#fff}
+.gen div{padding:2px 9px;white-space:nowrap;overflow:hidden}
+.hm{display:grid;grid-template-columns:24px repeat(24,minmax(0,1fr));gap:2px;font-size:11px;color:var(--sub)}
+.hm .c{height:27px}
+.hm .y{align-self:center}
+.hm .x{text-align:center;overflow:visible;white-space:nowrap}
+.hnote{font-size:13px;margin:12px 0 0}
+
+.posts{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+.post{padding:11px 0;border-bottom:1px solid var(--line)}
+.post .mt{font-size:12px;color:var(--sub);display:flex;flex-wrap:wrap;gap:0 10px}
+.post p{margin:3px 0 5px;font-size:14.5px}
+.post mark{background:var(--mark)}
+.tag-1{color:var(--pos);font-weight:700}.tag--1{color:var(--neg);font-weight:700}.tag-0{color:var(--sub);font-weight:700}
+.more{margin-top:14px;border:1px solid var(--line);padding:6px 18px;border-radius:3px}
+.more:hover{background:var(--soft)}
+.empty{color:var(--sub);padding:18px 0;margin:0}
+footer{color:var(--sub);font-size:12px;padding-bottom:30px}
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:#fff;font-size:12px;line-height:1.55;padding:7px 10px;border-radius:3px;white-space:pre-line;max-width:290px;display:none}
+@media(max-width:1080px){.g2,.g21,.g32{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(3,1fr);row-gap:14px}.kpi:nth-child(4){border-left:0}}
+@media(max-width:640px){.wrap{padding:0 12px}.posts,.wl{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:1fr 1fr}.kpi:nth-child(odd){border-left:0}.kpi:nth-child(4){border-left:1px solid var(--line)}.tsr{grid-template-columns:104px 1fr 1fr 52px}.bar{position:static}.bar .seg,.ph .seg{margin-left:0}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>ゲーム発話ダッシュボード</h1><span class="dummy">ダミーデータ</span>
+  <button class="csv" id="csv">表示中の発話をCSVで保存</button>
+</div></header>
+<div class="bar"><div class="wrap">
+  <nav class="crumbs" id="crumbs" aria-label="現在の粒度"></nav>
+  <div class="seg" id="period" role="group" aria-label="期間"></div>
+  <div class="chips" id="chips"></div>
+</div></div>
+
+<main class="wrap">
+  <section class="panel">
+    <div class="ph"><h2>粒度を選ぶ</h2><p>左ほどマクロ、右ほどミクロ。どの列からでも直接移動でき、選択中の項目を押すと一段上に戻ります。</p></div>
+    <div class="navscroll"><div class="nav" id="nav"></div></div>
+  </section>
+
+  <section class="panel kpis" id="kpis" aria-label="主要指標"></section>
+
+  <div class="g21">
+    <section class="panel">
+      <div class="ph"><h2>発話量の推移</h2><p>日付を押すとその日に絞り込みます</p><div class="seg" id="tmode" role="group" aria-label="内訳"></div></div>
+      <div class="legend" id="tlegend"></div>
+      <div id="trend"></div>
+      <div class="events" id="events"></div>
+    </section>
+    <section class="panel">
+      <div class="ph"><h2>読み取れること</h2><p id="insnote"></p></div>
+      <div class="ins" id="ins"></div>
+    </section>
+  </div>
+
+  <div class="g32">
+    <section class="panel"><div class="ph"><h2 id="cmph"></h2><p>名前を押すとその粒度に移動します</p></div><div class="tw" id="cmp"></div></section>
+    <section class="panel"><div class="ph"><h2>話題のポジション</h2><p>円の大きさは発話量</p></div><div id="scatter"></div></section>
+  </div>
+
+  <div class="g32">
+    <section class="panel"><div class="ph"><h2>話題ごとの評価</h2><p>棒を押すと、その話題と感情で絞り込みます</p></div><div class="ts" id="ts"></div></section>
+    <section class="panel"><div class="ph"><h2>発話の目的</h2><p>何のために投稿されたか</p></div><div class="ty" id="types"></div></section>
+  </div>
+
+  <div class="g2">
+    <section class="panel"><div class="ph"><h2>一緒に語られる言葉</h2><p>線でつながる語は同じ投稿に出やすい語</p></div>
+      <div class="legend"><span><i style="background:var(--pos)"></i>好意的な文脈</span><span><i style="background:#8391a5"></i>中間</span><span><i style="background:var(--neg)"></i>不満の文脈</span></div>
+      <div id="net"></div></section>
+    <section class="panel"><div class="ph"><h2>キーワード</h2><p id="wnote"></p><div class="seg" id="wmode" role="group" aria-label="並べ方"></div></div><div class="wl" id="words"></div></section>
+  </div>
+
+  <div class="g2">
+    <section class="panel"><div class="ph"><h2>誰が何を話しているか</h2><p>1.0が平均。濃いほどその年代に偏った話題</p></div><div class="tw"><div class="mx" id="mx"></div></div><div class="gen" id="gen"></div></section>
+    <section class="panel"><div class="ph"><h2>いつ話されているか</h2><p>曜日と時間帯ごとの1日あたり平均</p></div><div class="hm" id="hm"></div><p class="hnote" id="hnote"></p></section>
+  </div>
+
+  <section class="panel" id="postsec">
+    <div class="ph"><h2>実際の発話</h2><p id="pcount"></p><div class="seg" id="psort" role="group" aria-label="並び順"></div></div>
+    <div class="posts" id="posts"></div><div id="morebox"></div>
+  </section>
+</main>
+<footer class="wrap">投稿、数値、出来事はすべて架空で、実在の製品の評価とは関係ありません。1レコードを100件相当として拡大した推計値を表示しています。年代と性別は推定値という想定です。「仮説」は話題別の定型文です。</footer>
+<div id="tip" role="tooltip"></div>
+
+<script>
+/* ========== 1. マスタ（トピック階層・話題・文例） ========== */
+const W=100, DAYS=180, END=Date.UTC(2025,11,14), MS=864e5;
+const AGES=['10代','20代','30代','40代','50代〜'];
+const TYPES=[{k:'感',n:'感想'},{k:'問',n:'質問・相談'},{k:'買',n:'購入・継続の意向'},{k:'要',n:'要望・不満'},{k:'情',n:'情報・作品の共有'},{k:'誘',n:'仲間の募集'}];
+const SN={1:'ポジティブ',0:'中立','-1':'ネガティブ'};
+const PAL=['#2f4b7c','#e0922f','#5fa3bf','#8a62a6','#7f9c3f','#c4698b','#b3bbc6'];
+
+// w:出やすさ p/n:ポジ・ネガ率 age:年代の偏り
+const TOPICS=[
+ {id:'gfx',name:'グラフィック・世界観',w:8,p:.58,n:.16,age:[1,1.1,1,.9,.9],hint:'景色や世界観を見せるスクリーンショット企画と相性がよい可能性',tpl:[
+  'P感:{t}の[景色]が[きれい]すぎて、ずっと[スクショ]撮ってる','P感:{k}の作り込みがすごい。{t}の[世界観]ほんと好き','P情:{t}で撮った一枚。[夕焼け]の[景色]が[きれい]だった',
+  'U問:{t}の[画質]設定、みんな[画質]と[フレームレート]どっち優先にしてる？','N感:{t}、[画質]はいいけど[カクつき]が気になって集中できない','N要:{t}は画面の[情報量]が多くて[酔い]やすい。設定で減らせるようにしてほしい']},
+ {id:'ops',name:'操作性・バランス',w:10,p:.42,n:.32,age:[1.1,1.1,.9,.8,.7],hint:'初心者向けの設定例や段階的な難易度の案内が、離脱を減らす可能性',tpl:[
+  'P感:{t}の[操作感]が[気持ちいい]。触ってるだけで楽しい','P感:[調整]後の{k}、かなり[遊びやすい]と思う','U問:{t}の[操作設定]で悩み中。[初心者]におすすめの設定ありますか','U感:{k}、[慣れる]まで時間かかりそうだけど奥が深い',
+  'N要:{k}の[バランス]どうにかしてほしい。[調整]はよ','N感:{t}の[難易度]、急に上がりすぎて[初心者]にはきつい']},
+ {id:'online',name:'オンライン・マッチング',w:9,p:.36,n:.36,age:[1.7,1.2,.7,.5,.4],hint:'待ち時間の短縮や部屋の条件指定が、継続意向を左右する可能性',tpl:[
+  'P感:{t}の[オンライン]、知らない人とでも[盛り上がる]のがいい','P誘:今夜{t}やる人いませんか？[フレンド]募集、[初心者]歓迎です','U誘:{t}の[フレンド]募集中。[平日夜]メインでゆるく遊べる方','U問:{t}の[マッチング]、この時間帯って人いる？',
+  'N要:{t}の[マッチング]に時間かかりすぎ。[待ち時間]のほうが長い','N感:{t}の[オンライン]、[回線落ち]で負け扱いになるのつらい']},
+ {id:'story',name:'ストーリー・キャラ',w:10,p:.6,n:.13,age:[1,1.2,1,.8,.7],hint:'キャラクター起点の発信や二次創作の紹介が、話題の持続に効く可能性',tpl:[
+  'P感:{t}の[ストーリー]、終盤で[泣いた]。しばらく余韻が抜けない','P感:{t}の[キャラ]みんな魅力的で[推し]が決められない','P情:{t}の[推し]を描きました。[ファンアート]増えてほしい','U感:{t}の[ストーリー]、[考察]読んでからやり直すと見え方が変わる',
+  'U問:{t}って初めてでも[ストーリー]についていける？','N感:{t}の[ストーリー]、後半が[駆け足]で少し物足りない']},
+ {id:'update',name:'アップデート・イベント',w:13,p:.48,n:.2,age:[1,1.1,1,.9,.8],hint:'配信直後の熱が高いうちに、復帰者向けの導線を用意すると効果が見込める可能性',tpl:[
+  'P感:{t}の[アップデート]内容が神。{k}に手が入るとは思わなかった','P感:{t}の[イベント]が楽しくて[復帰]した','U情:{t}の[アップデート]まとめ。{k}まわりの変更が多め','U問:{t}の[イベント]っていつまで？[報酬]だけでも回収したい',
+  'N感:{t}の[イベント]、[マンネリ]気味。新しい遊びがほしい','N要:{t}の[アップデート]、欲しかった[改善]が入ってなくて残念']},
+ {id:'price',name:'価格・課金',w:9,p:.32,n:.38,age:[1.3,1.1,.9,.9,.8],hint:'価格そのものより、内容との見合いの説明が不満を和らげる可能性',tpl:[
+  'P買:{t}、[値段]以上に遊べてる。[買ってよかった]','P買:{t}が[セール]になってたので即[購入]した','U問:{t}って今から[購入]しても遅くない？','U問:{t}は[ダウンロード版]と[パッケージ版]どっちがいいかな',
+  'N感:{t}、気になるけど[値段]が[高い]。[セール]待ちかな','N要:{t}の[追加コンテンツ]、もう少し[値段]を下げてほしい'],
+  m:['P買:{t}の[ガチャ]、[無料分]で[推し]引けた！','P感:{t}は[無課金]でも十分遊べるのがありがたい','U問:{t}の[ガチャ]、今引くか次の[ピックアップ]まで待つか迷う','U買:{t}の[月額パス]だけ[課金]するか検討中','N感:{t}の[ガチャ]、[天井]まで行った。しばらく休む','N要:{t}の[課金]パック、[高い]わりに中身が渋い'],
+  s:['P買:{t}の新[スキン]かっこよすぎて即[購入]した','U問:{t}の[スキン]、次の[セール]いつだろう','N要:{t}の[スキン]、[値段]が[高い]。単品で売ってほしい']},
+ {id:'bug',name:'不具合・サーバー',w:6,p:.1,n:.66,age:[.9,1,1.1,1.1,1],hint:'障害の告知の速さと復旧見込みの提示が、不満の拡大を抑える可能性',tpl:[
+  'P感:{t}の[不具合]、もう直ってた。[対応]早くて助かる','U問:{t}、いま[サーバー]落ちてる？自分だけ？','U情:{t}の[不具合]、[再起動]で直りました',
+  'N感:{t}がまた[エラー]で落ちた。さっきまでの[進行データ]が消えてる','N要:{t}の[不具合]、[告知]くらい早めに出してほしい','N感:[ログイン]できない。{t}の[サーバー]重すぎる']},
+ {id:'tips',name:'攻略・やりこみ',w:14,p:.36,n:.16,age:[.9,1,1,1.1,1.3],hint:'つまずきやすい点の質問が多く、公式の攻略情報に需要がある可能性',tpl:[
+  'P感:{k}、[練習]してやっとコツつかめた。{t}の[達成感]すごい','P情:{t}の{k}、この[手順]でやると安定します','U情:{t}の[攻略]メモ。{k}は[序盤]で触っておくと楽','U問:{t}の{k}、[攻略]のコツ教えてください','N感:{t}の[周回]がしんどい。{k}に時間かかりすぎる']},
+ {id:'family',name:'家族・友人と遊ぶ',w:6,p:.58,n:.16,age:[.4,.5,1.7,2.3,1.6],hint:'親子や帰省の場面を描く訴求が、30〜40代に届きやすい可能性',tpl:[
+  'P感:[子ども]と{t}。[親子]で本気の勝負になった','P感:[友達]が泊まりに来て{t}三昧。朝まで[盛り上がった=盛り上がる]','U問:[小学生]の[子ども]に{t}は難しいですか？','U感:[帰省]したら[家族]で{t}やる予定',
+  'N要:{t}、[家族]で遊ぶには[人数]の制限がきつい','N感:[子ども]が{t}やめなくて毎晩[ゲーム時間]で揉めてる']},
+ {id:'stream',name:'配信・大会',w:10,p:.5,n:.14,age:[1.6,1.4,.7,.5,.4],hint:'視聴から「自分もやりたい」に移る発話があり、配信者との連携が有効な可能性',tpl:[
+  'P感:{t}の[大会]、最後の[逆転]が熱すぎた','P感:[推し]の{t}[配信]が面白すぎて[寝不足]','U情:今夜21時から{t}[配信]します。[参加型]です','U買:{t}の[配信]見てたら自分も[やりたくなった]',
+  'N感:{t}の[大会]、[実況]と画面がずれてて見づらかった','N要:{t}の[配信]で[ネタバレ]踏んだ。題名に入れるのやめてほしい']},
+ {id:'music',name:'音楽・サウンド',w:5,p:.66,n:.08,age:[.6,.9,1.3,1.5,1.4],hint:'楽曲の公開やサントラの情報が、30代以上との接点になる可能性',tpl:[
+  'P感:{t}の[BGM]が良すぎて[作業用]にしてる','P感:{t}の[BGM]、[懐かしい]アレンジで鳥肌立った','U問:{t}の[サントラ]って出る予定ある？','N要:{t}の[BGM]、[音量]を個別に調整させてほしい']}
+];
+const TI=Object.fromEntries(TOPICS.map((t,i)=>[t.id,i]));
+
+const NODES={game:{name:'ゲーム',parent:null}};
+const node=(id,name,parent)=>NODES[id]={name,parent};
+node('con','コンシューマーゲーム','game');node('mob','スマホゲーム','game');node('pc','PCゲーム','game');
+node('sw','任天堂スイッチ','con');node('ps','PlayStation','con');node('xb','Xbox','con');
+node('mrpg','RPG・育成','mob');node('mpzl','パズル・アクション','mob');node('mcard','位置情報・カード','mob');
+node('pind','Steam・インディー','pc');node('pfps','対戦・競技','pc');
+
+// base:1日の基準量 ev:架空の出来事 {d:日,x:増加倍率,k:減衰,l:名称,t:話題,s:[ポジ,ネガ]}
+const TITLES=[
+ {id:'mk',name:'マリオカートワールド',p:'sw',base:22,tr:-.05,bias:.03,f:.43,age:[22,28,26,18,6],k:['フリーラン','サバイバル','隠しルート','ウォールラン'],tw:{story:.15,family:2.6,online:1.7,price:1.2},
+  own:{gfx:['P感:[フリーラン]で海沿いを流してるだけで癒やされる。[景色]が[きれい]'],
+   ops:['N要:[アイテム]の当たりが激しすぎて順位が[運ゲー]。[バランス]の[調整]ほしい','P感:[ウォールラン]決まると[気持ちいい]。[ショートカット]探しが止まらない'],
+   online:['N要:[オンライン]が[直線コース]ばかり。[3周コース]だけ選べるようにしてほしい','P感:24人の[サバイバル]、最後の4人に残ったときの緊張感やばい'],
+   family:['P感:[子ども]と[フリーラン]。勝ち負けなしで走れるから[親子]にちょうどいい'],
+   price:['N感:マリカのために本体ごと買うのは[高い]。[セット版]探し中']},
+  ev:[{d:174,x:2.6,k:3,l:'無料アップデート配信',t:'update',s:[.62,.14],own:['P感:マリオカートワールドの[アップデート]、[新カップ]追加は熱い。週末ずっと[サバイバル]やる','P感:[新カップ]の[コース]、[隠しルート]が多くて走るたび発見がある','U情:マリオカートワールドの[アップデート]まとめ。[新カップ]と[フリーラン]の[ミッション]が追加','N要:[アップデート]は嬉しいけど、[直線コース]ばかり選ばれる[マッチング]も直してほしい']},
+   {d:160,x:1.7,k:1.6,l:'オンライン接続障害',t:'bug',s:[.05,.76]},{d:98,x:1.2,k:3,l:'新コース映像公開',t:'gfx',s:[.7,.08]},{d:59,x:1.3,k:2,l:'夏のオンライン大会',t:'stream',s:[.6,.1]}]},
+ {id:'sp3',name:'スプラトゥーン3',p:'sw',base:13,tr:-.12,bias:0,f:.46,age:[36,34,18,9,3],k:['サーモンラン','ナワバリバトル','ガチエリア'],tw:{online:2.2,story:.5,price:.4},ev:[{d:171,x:1.7,k:1.5,l:'冬のフェス開催',t:'online',s:[.55,.24]},{d:115,x:1.4,k:1.5,l:'秋のフェス開催',t:'online',s:[.5,.26]}]},
+ {id:'zelda',name:'ゼルダの伝説 TotK',p:'sw',base:7,tr:-.05,bias:.08,f:.38,age:[14,30,30,19,7],k:['ウルトラハンド','地底探索','祠めぐり'],tw:{online:0,update:.3,gfx:2,story:1.5,music:2},ev:[{d:135,x:1,k:3,l:'関連グッズ発表',t:'story',s:[.7,.06]}]},
+ {id:'acnh',name:'あつまれ どうぶつの森',p:'sw',base:8,tr:.15,bias:.08,f:.68,age:[18,30,27,18,7],k:['島づくり','博物館','魚釣り'],tw:{family:2,gfx:1.7,ops:.6,stream:.5},ev:[{d:154,x:1.5,k:4,l:'新要素の発表',t:'update',s:[.74,.05]}]},
+ {id:'za',name:'ポケモンレジェンズ Z-A',p:'sw',base:13,tr:0,bias:.03,f:.4,age:[28,34,24,11,3],from:120,k:['メガシンカ','色違い厳選','ミアレシティ'],tw:{story:1.4,online:1.2},ev:[{d:120,x:3.2,k:7,l:'発売',t:'ops',s:[.56,.2]},{d:164,x:1.3,k:2.5,l:'追加コンテンツ発表',t:'price',s:[.28,.46]}]},
+ {id:'mhw',name:'モンスターハンターワイルズ',p:'ps',base:14,tr:-.18,bias:-.06,f:.24,age:[13,33,32,18,4],k:['歴戦個体','護石集め','重ね着'],tw:{tips:1.5,bug:1.6,family:.4},ev:[{d:155,x:1.8,k:3,l:'大型アップデート配信',t:'update',s:[.46,.3]},{d:100,x:1.5,k:3,l:'追加モンスター配信',t:'update',s:[.44,.3]}]},
+ {id:'nr',name:'ELDEN RING NIGHTREIGN',p:'ps',base:9,tr:-.05,bias:-.01,f:.2,age:[14,42,30,12,2],k:['三日目のボス','遺物集め','追跡者'],tw:{online:1.8,ops:1.6,tips:1.6,family:.3},ev:[{d:169,x:2.1,k:3.5,l:'追加コンテンツ配信',t:'ops',s:[.48,.32]}]},
+ {id:'ff7',name:'FF7 リバース',p:'ps',base:5,tr:.05,bias:.06,f:.37,age:[6,26,34,27,7],k:['クイーンズブラッド','チョコボ探し','ミニゲーム'],tw:{online:0,story:2.4,music:2.4,update:.4},ev:[{d:145,x:1,k:3,l:'期間限定セール',t:'price',s:[.62,.12]}]},
+ {id:'astro',name:'アストロボット',p:'ps',base:3,tr:.1,bias:.14,f:.34,age:[12,30,32,21,5],k:['隠しボット','チャレンジステージ','ギミック'],tw:{online:0,family:1.8,ops:1.6},ev:[]},
+ {id:'forza',name:'Forza Horizon 5',p:'xb',base:2.8,tr:.05,bias:.05,f:.12,age:[14,32,30,19,5],k:['ドリフト','車集め','シーズンイベント'],tw:{story:.2,gfx:2.4},ev:[]},
+ {id:'halo',name:'Halo Infinite',p:'xb',base:2.2,tr:-.1,bias:-.02,f:.1,age:[9,30,36,21,4],k:['グラップル','ランク戦','フォージ'],tw:{online:2},ev:[]},
+ {id:'gen',name:'原神',p:'mrpg',base:13,tr:-.04,bias:.02,f:.5,age:[32,42,18,6,2],pv:'m',k:['聖遺物厳選','新エリア','深境螺旋'],tw:{story:1.8,gfx:1.6,price:1.4,online:.3,family:.2},ev:[{d:167,x:1.5,k:3,l:'新バージョン公開',t:'story',s:[.64,.12]},{d:83,x:1.4,k:3,l:'周年イベント',t:'update',s:[.4,.36]}]},
+ {id:'uma',name:'ウマ娘',p:'mrpg',base:14,tr:.08,bias:.03,f:.33,age:[16,41,27,13,3],pv:'m',k:['育成シナリオ','因子周回','レースイベント'],tw:{story:1.7,music:1.4,price:1.4,family:.1},ev:[{d:176,x:1.6,k:3,l:'新シナリオ実装',t:'tips',s:[.38,.26]}]},
+ {id:'gaku',name:'学園アイドルマスター',p:'mrpg',base:9,tr:.1,bias:.08,f:.3,age:[22,47,22,7,2],pv:'m',k:['プロデュース','コンテスト','メモリー厳選'],tw:{story:2,music:3.6,online:.1,family:.1},ev:[{d:152,x:1.6,k:2.5,l:'新曲追加',t:'music',s:[.8,.03]}]},
+ {id:'mon',name:'モンスターストライク',p:'mpzl',base:10,tr:-.06,bias:-.03,f:.34,age:[24,37,26,11,2],pv:'m',k:['超究極','轟絶','チーム編成'],tw:{price:2,tips:1.4,story:.3,family:.6},ev:[{d:178,x:1.4,k:2,l:'限定ガチャ開始',t:'price',s:[.34,.4]}]},
+ {id:'pad',name:'パズル＆ドラゴンズ',p:'mpzl',base:6,tr:-.12,bias:-.05,f:.35,age:[8,26,38,23,5],pv:'m',k:['ランキングダンジョン','チーム編成','高難度ダンジョン'],tw:{price:1.6,tips:1.8,story:.2},ev:[]},
+ {id:'pogo',name:'Pokémon GO',p:'mcard',base:9,tr:0,bias:.02,f:.47,age:[10,21,28,27,14],pv:'m',k:['レイドバトル','色違い探し','フィールドリサーチ'],tw:{family:2.2,story:.1,stream:.3,update:1.6},ev:[{d:150,x:1.2,k:1.5,l:'週末の屋外イベント',t:'family',s:[.66,.14]}]},
+ {id:'pkp',name:'ポケポケ',p:'mcard',base:10,tr:-.08,bias:-.01,f:.45,age:[25,36,24,12,3],pv:'m',k:['ランクマッチ','デッキ構築','新パック'],tw:{price:1.8,story:.2,music:.3},ev:[{d:162,x:1.5,k:2.5,l:'新パック追加',t:'price',s:[.48,.28]}]},
+ {id:'pal',name:'パルワールド',p:'pind',base:4,tr:.1,bias:.02,f:.27,age:[24,40,25,9,2],k:['拠点づくり','パル配合','ボス戦'],tw:{online:1.3,tips:1.5,story:.3},ev:[{d:130,x:1.8,k:4,l:'大型アップデート配信',t:'update',s:[.6,.15]}]},
+ {id:'sdv',name:'Stardew Valley',p:'pind',base:3,tr:.08,bias:.15,f:.58,age:[14,40,30,13,3],k:['牧場づくり','釣り','鉱山探索'],tw:{music:1.7,stream:.6,bug:.4},ev:[]},
+ {id:'ucd',name:'都市伝説解体センター',p:'pind',base:3,tr:0,bias:.13,f:.55,age:[13,45,29,11,2],k:['怪異調査','SNS調査','謎解き'],tw:{story:4,online:0,ops:.4,tips:.6},ev:[{d:158,x:2,k:3,l:'アワード受賞',t:'story',s:[.82,.02]}]},
+ {id:'val',name:'VALORANT',p:'pfps',base:11,tr:.05,bias:-.04,f:.32,age:[38,48,11,2,1],pv:'s',k:['ランク','エイム練習','新エージェント'],tw:{stream:2.6,online:1.8,story:.3,family:.1},ev:[{d:157,x:2.3,k:1.6,l:'国際大会の決勝',t:'stream',s:[.68,.08]}]},
+ {id:'apex',name:'Apex Legends',p:'pfps',base:10,tr:-.2,bias:-.07,f:.33,age:[34,48,14,3,1],pv:'s',k:['ランク','キャラコン','新レジェンド'],tw:{stream:2,online:1.9,bug:1.4,story:.3,family:.1},ev:[{d:172,x:1.9,k:1.5,l:'サーバー障害',t:'bug',s:[.03,.8]}]},
+ {id:'lol',name:'League of Legends',p:'pfps',base:6,tr:.02,bias:-.05,f:.24,age:[22,54,20,3,1],pv:'s',k:['ランク','ジャングル','新チャンピオン'],tw:{stream:2.2,ops:1.5,story:.4,family:.1},ev:[]}
+];
+TITLES.forEach(t=>node(t.id,t.name,t.p));
+Object.entries(NODES).forEach(([id,n])=>n.id=id);
+const kids=id=>Object.values(NODES).filter(n=>n.parent===id).map(n=>n.id);
+const path=id=>{const a=[];while(id){a.unshift(id);id=NODES[id].parent}return a};
+const isTitle=id=>path(id).length===4;
+const SCOPE=Object.fromEntries(Object.keys(NODES).map(id=>[id,TITLES.map(t=>path(t.id).includes(id))]));
+
+/* ========== 2. ダミー投稿の生成（乱数の種は固定） ========== */
+let seed=20251214;
+const rnd=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const pick=a=>a[Math.floor(rnd()*a.length)];
+const wpick=ws=>{let s=0;for(const w of ws)s+=w;let r=rnd()*s;for(let i=0;i<ws.length;i++){r-=ws[i];if(r<0)return i}return ws.length-1};
+const gauss=()=>Math.sqrt(-2*Math.log(1-rnd()))*Math.cos(2*Math.PI*rnd());
+const dayDate=d=>new Date(END-(DAYS-1-d)*MS);
+const dow=d=>dayDate(d).getUTCDay();
+const DW=['日','月','火','水','木','金','土'];
+const fd=d=>{const x=dayDate(d);return`${x.getUTCMonth()+1}/${x.getUTCDate()}`};
+const fdw=d=>`${fd(d)}（${DW[dow(d)]}）`;
+
+function comp(raw,t,k){
+  const words=[];
+  const text=raw.slice(3).replaceAll('{t}',t.name).replaceAll('{k}',k?`[${k}]`:'')
+    .replace(/\[([^\]=]+)(?:=([^\]]+))?\]/g,(_,a,b)=>{words.push(b||a);return a});
+  return{s:{P:1,U:0,N:-1}[raw[0]],ty:TYPES.findIndex(x=>x.k===raw[1]),text,words:[...new Set(words)]};
+}
+function pool(list,t){
+  const o={1:[],0:[],'-1':[]};
+  list.forEach(r=>{const v=r.includes('{k}')?t.k.map(k=>comp(r,t,k)):[comp(r,t)];o[v[0].s].push(v)});
+  return o;
+}
+const bump=(h,c,w,a)=>{const d=Math.min(Math.abs(h-c),24-Math.abs(h-c));return a*Math.exp(-d*d/(2*w*w))};
+const HOURS={};
+for(const [g,b] of Object.entries({con:[[21,2.3,1],[12.5,1.2,.35]],mob:[[21.5,2.4,.8],[12.3,1,.75],[8,1.1,.6]],pc:[[23,2.4,1],[16,3,.25]]}))
+  HOURS[g]=[0,1].map(we=>Array.from({length:24},(_,h)=>.05+b.reduce((s,x)=>s+bump(h,...x),0)+(we?bump(h,15,3.5,.5):0)));
+
+const POSTS=[],DS=[];
+(function(){
+  TITLES.forEach(t=>{
+    t.pools=TOPICS.map(tp=>pool([...((t.pv&&tp[t.pv])||tp.tpl),...((t.own&&t.own[tp.id])||[])],t));
+    t.ws=TOPICS.map(tp=>tp.w*(t.tw[tp.id]??1));
+    t.ev.forEach(e=>{e.pool=e.own?pool(e.own,t):null});
+    t.cat=path(t.id)[1];
+  });
+  const wk=[1.28,.93,.92,.94,.95,1.06,1.24];
+  for(let d=0;d<DAYS;d++){
+    DS.push(POSTS.length);
+    const we=[0,6].includes(dow(d))?1:0;
+    TITLES.forEach((t,ti)=>{
+      const b=t.ev.map(e=>d>=e.d&&d<e.d+21?e.x*Math.exp(-(d-e.d)/e.k):0),sum=b.reduce((a,x)=>a+x,0);
+      const lam=t.base*wk[dow(d)]*(1+t.tr*(d-90)/90)*(t.from&&d<t.from?.3:1)*(1+sum)*(.88+.24*rnd());
+      const n=Math.floor(lam+rnd());
+      for(let i=0;i<n;i++){
+        let r=rnd()*(1+sum)-1,e=null;
+        if(r>0){for(let j=0;j<b.length;j++){r-=b[j];if(r<0){e=t.ev[j];break}}}
+        const hot=e&&rnd()<.78, tp=hot?TI[e.t]:wpick(t.ws), T=TOPICS[tp];
+        const pp=hot?e.s[0]:T.p+t.bias, pn=hot?e.s[1]:Math.max(.02,T.n-t.bias), x=rnd();
+        const s=x<pp?1:x<pp+pn?-1:0;
+        const src=hot&&e.pool&&e.pool[s].length?e.pool:t.pools[tp];
+        const c=pick(pick(src[s]));
+        const like=Math.floor(Math.exp(gauss()*1.25+1.5)*(hot?1.5:1));
+        POSTS.push({id:POSTS.length+1,d,h:wpick(HOURS[t.cat][we]),m:Math.floor(rnd()*60),t:ti,tp,s,c,
+          age:wpick(t.age.map((a,k)=>a*T.age[k])),g:rnd()<t.f?1:0,uid:Math.floor(rnd()**1.6*26000),like,rp:Math.floor(like*(.08+rnd()*.3))});
+      }
+    });
+  }
+  DS.push(POSTS.length);
+})();
+
+/* ========== 3. 状態と集計 ========== */
+const S={node:'game',P:30,mode:'total',wm:'freq',sort:'eng',more:8,f:{}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const A=o=>`data-a="${esc(JSON.stringify(o))}"`;
+const on=k=>S.f[k]!=null;
+function range(ignoreDay,prev){
+  if(on('day')&&!ignoreDay){const d=S.f.day-(prev?7:0);return[d,d]}
+  return prev?[DAYS-2*S.P,DAYS-S.P-1]:[DAYS-S.P,DAYS-1];
+}
+// ex:除外する絞り込み raw:絞り込みを全て無視
+function q({node=S.node,ex,prev=false,raw=false}={}){
+  const [a,b]=range(raw||ex==='day',prev),ok=SCOPE[node],f=S.f,out=[];
+  const use=k=>!raw&&ex!==k&&on(k);
+  const uT=use('topic'),uS=use('sent'),uY=use('type'),uA=use('age'),uW=use('word');
+  for(let i=DS[a];i<DS[b+1];i++){
+    const p=POSTS[i];
+    if(!ok[p.t]||uT&&p.tp!==f.topic||uS&&p.s!==f.sent||uY&&p.c.ty!==f.type||uA&&p.age!==f.age||uW&&!p.c.words.includes(f.word))continue;
+    out.push(p);
+  }
+  return out;
+}
+const count=(arr,n,fn)=>{const c=Array(n).fill(0);for(const p of arr)c[fn(p)]++;return c};
+const vol=n=>{const v=n*W;return v>=1e4?(v/1e4).toFixed(v>=1e6?0:1)+'万':v.toLocaleString()};
+const pct=(a,b)=>b?a/b*100:0;
+const dl=(c,p)=>{if(p<3)return'—';const x=Math.round((c/p-1)*100);return(x>0?'▲ +':x<0?'▼ ':'')+x+'%'};
+const sent=arr=>{let p=0,n=0;for(const x of arr){if(x.s>0)p++;else if(x.s<0)n++}const t=arr.length||1;return{p:p/t,n:n/t,net:(p-n)/t}};
+const wcount=arr=>{const m=new Map();for(const p of arr)for(const w of p.c.words){let o=m.get(w);if(!o)m.set(w,o={w,c:0,p:0,n:0});o.c++;if(p.s>0)o.p++;else if(p.s<0)o.n++}return m};
+const topWords=(arr,n)=>[...wcount(arr).values()].sort((a,b)=>b.c-a.c).slice(0,n).map(x=>`「${x.w}」`).join('');
+const sbar=(p,n)=>`<span class="sb"><i style="width:${p*100}%;background:var(--pos)"></i><i style="width:${(1-p-n)*100}%;background:var(--neu)"></i><i style="width:${n*100}%;background:var(--neg)"></i></span>`;
+const seg=(el,items,cur,key)=>$(el).innerHTML=items.map(([v,l])=>`<button aria-pressed="${v===cur}" ${A({set:{[key]:v}})}>${l}</button>`).join('');
+const cmpLabel=()=>on('day')?'前週同曜日比':`前の${S.P}日間比`;
+
+/* ========== 4. 描画 ========== */
+function rBar(){
+  const p=path(S.node);
+  $('#crumbs').innerHTML=p.map((id,i)=>i===p.length-1?`<span class="now" aria-current="page">${esc(NODES[id].name)}</span>`:`<button ${A({node:id})}>${esc(NODES[id].name)}</button><i>›</i>`).join('');
+  seg('#period',[[7,'直近7日'],[30,'直近30日'],[90,'直近90日']],S.P,'P');
+  const L={day:v=>fdw(v),topic:v=>TOPICS[v].name,sent:v=>SN[v],type:v=>TYPES[v].n,age:v=>AGES[v],word:v=>`「${v}」`};
+  const act=Object.keys(L).filter(on);
+  $('#chips').innerHTML=act.map(k=>`<button ${A({f:{[k]:S.f[k]}})} aria-label="${esc(L[k](S.f[k]))}の絞り込みを解除">${esc(L[k](S.f[k]))} ×</button>`).join('')+(act.length?`<button class="clear" ${A({clear:1})}>すべて解除</button>`:'');
+}
+function rNav(){
+  const scr=[...document.querySelectorAll('.nc-list')].map(e=>e.scrollTop);
+  const p=path(S.node),cur=count(q({node:'game'}),TITLES.length,x=>x.t),prv=count(q({node:'game',prev:true}),TITLES.length,x=>x.t);
+  const sum=(id,a)=>a.reduce((s,v,i)=>s+(SCOPE[id][i]?v:0),0);
+  const cols=[
+    ['カテゴリ',kids('game')],
+    ['機種・ジャンル',p[1]?kids(p[1]):kids('game').flatMap(kids)],
+    ['タイトル',TITLES.filter((_,i)=>SCOPE[p[2]||p[1]||'game'][i]).map(t=>t.id)]
+  ].map(([h,ids])=>[h,ids.map(id=>({n:NODES[id].name,c:sum(id,cur),v:sum(id,prv),on:p.includes(id),a:{node:p.includes(id)?NODES[id].parent:id}}))]);
+  const tc=count(q({ex:'topic'}),TOPICS.length,x=>x.tp),tv=count(q({ex:'topic',prev:true}),TOPICS.length,x=>x.tp);
+  cols.push(['話題（絞り込み）',TOPICS.map((t,i)=>({n:t.name,c:tc[i],v:tv[i],on:S.f.topic===i,a:{f:{topic:i}}}))]);
+  $('#nav').innerHTML=cols.map(([h,it])=>{
+    it.sort((a,b)=>b.c-a.c);const mx=Math.max(1,...it.map(x=>x.c));
+    return`<div class="nc"><h3>${h}</h3><div class="nc-list">${it.map(x=>`<button class="ni ${x.on?'on':''}" aria-pressed="${x.on}" ${A(x.a)} title="${esc(x.n)}"><span class="nm">${esc(x.n)}</span><span class="v">${vol(x.c)}</span><span class="d">${dl(x.c,x.v)}</span><span class="b" style="width:${x.c/mx*94}%"></span></button>`).join('')}</div></div>`}).join('');
+  document.querySelectorAll('.nc-list').forEach((e,i)=>e.scrollTop=scr[i]||0);
+}
+function rKpi(){
+  const c=q(),v=q({prev:true}),sc=sent(c),sv=sent(v),u=a=>new Set(a.map(p=>p.uid)).size,e=a=>a.reduce((s,p)=>s+p.like+p.rp,0)/(a.length||1);
+  const pt=(a,b)=>{const x=(a-b)*100;return(x>=0?'+':'')+x.toFixed(1)+'pt'};
+  const k=[['発話量',vol(c.length)+'<small>件</small>',dl(c.length,v.length)],['推定発話者数',vol(u(c))+'<small>人</small>',dl(u(c),u(v))],
+    ['1投稿あたりの反応',e(c).toFixed(1),dl(e(c)*10,e(v)*10)],['ポジティブ率',(sc.p*100).toFixed(1)+'<small>%</small>',pt(sc.p,sv.p)],['ネガティブ率',(sc.n*100).toFixed(1)+'<small>%</small>',pt(sc.n,sv.n)]];
+  $('#kpis').innerHTML=k.map(x=>`<div class="kpi"><div class="l">${x[0]}</div><div class="n">${x[1]}</div><div class="c">${cmpLabel()} ${x[2]}</div></div>`).join('');
+}
+function rTrend(){
+  const leaf=isTitle(S.node),mode=leaf&&S.mode==='child'?'topic':S.mode;
+  seg('#tmode',[['total','合計'],...(leaf?[]:[['child','下位の粒度']]),['topic','話題'],['sent','感情']],mode,'mode');
+  const [a]=range(true),n=S.P,D=q({ex:'day'}),by=fn=>{const v=Array(n).fill(0);for(const p of D)if(fn(p))v[p.d-a]++;return v};
+  let se,prev=null;
+  if(mode==='total'){se=[{n:'発話量',c:'#2f4b7c',v:by(()=>1)}];prev=Array(n).fill(0);const [pa]=range(true,true);for(const p of q({ex:'day',prev:true}))prev[p.d-pa]++}
+  else if(mode==='sent')se=[[-1,'#d4502f'],[0,'#b9c1cc'],[1,'#0f8b8d']].map(([s,c])=>({n:SN[s],c,v:by(p=>p.s===s)}));
+  else{
+    let g=mode==='child'?kids(S.node).map(id=>({n:NODES[id].name,v:by(p=>SCOPE[id][p.t])})):TOPICS.map((t,i)=>({n:t.name,v:by(p=>p.tp===i)}));
+    g.forEach(x=>x.t=x.v.reduce((s,y)=>s+y,0));g=g.filter(x=>x.t).sort((x,y)=>y.t-x.t);
+    if(g.length>6){const r=g.splice(5);g.push({n:'その他',v:Array.from({length:n},(_,i)=>r.reduce((s,x)=>s+x.v[i],0)),o:1})}
+    se=g.map((x,i)=>({...x,c:x.o?PAL[6]:PAL[i]}));
+  }
+  $('#tlegend').innerHTML=se.map(s=>`<span><i style="background:${s.c}"></i>${esc(s.n)}</span>`).join('')+(prev?`<span>┄ 前の${n}日間</span>`:'');
+  const el=$('#trend'),w=Math.max(300,el.clientWidth),h=290,m={l:48,r:14,t:30,b:24};
+  const tot=Array.from({length:n},(_,i)=>se.reduce((s,x)=>s+x.v[i],0)),mx=Math.max(4,...tot,...(prev||[]))*1.06;
+  const raw=mx/4,p10=10**Math.floor(Math.log10(raw)),step=[1,2,5,10].map(x=>x*p10).find(x=>x>=raw);
+  const X=i=>m.l+i/(n-1)*(w-m.l-m.r),Y=v=>h-m.b-v/mx*(h-m.t-m.b);
+  let o='';
+  for(let v=0;v<=mx;v+=step)o+=`<line x1="${m.l}" x2="${w-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e4e8ed"/><text x="${m.l-7}" y="${Y(v)+4}" font-size="11" fill="#5a6575" text-anchor="end">${v?vol(v):0}</text>`;
+  const ls=Math.max(1,Math.ceil(n/(w/75)));
+  for(let i=n-1;i>=0;i-=ls)o+=`<text x="${X(i)}" y="${h-6}" font-size="11" fill="#5a6575" text-anchor="middle">${fd(a+i)}</text>`;
+  const base=Array(n).fill(0);
+  se.forEach(s=>{
+    const lo=base.slice();s.v.forEach((v,i)=>base[i]+=v);
+    const top=base.map((v,i)=>`${X(i)},${Y(v)}`),bot=lo.map((v,i)=>`${X(i)},${Y(v)}`).reverse();
+    o+=`<polygon points="${top.concat(bot).join(' ')}" fill="${s.c}" fill-opacity="${mode==='total'?.14:.85}"/>`;
+    if(mode==='total')o+=`<polyline points="${top.join(' ')}" fill="none" stroke="${s.c}" stroke-width="2.2"/>`;
+  });
+  if(prev)o+=`<polyline points="${prev.map((v,i)=>`${X(i)},${Y(v)}`).join(' ')}" fill="none" stroke="#8391a5" stroke-width="1.3" stroke-dasharray="4 4"/>`;
+  if(on('day'))o+=`<rect x="${X(S.f.day-a)-5}" y="${m.t}" width="10" height="${h-m.t-m.b}" fill="#ffd84d" fill-opacity=".6"/>`;
+  const ev=events().slice(0,6).sort((x,y)=>x.d-y.d);
+  let lx=-99,up=0;
+  ev.forEach((e,i)=>{const x=X(e.d-a);up=x-lx<19&&!up?1:0;lx=x;const y=up?-3:14;o+=`<line x1="${x}" x2="${x}" y1="${y}" y2="${h-m.b}" stroke="#17202e" stroke-opacity=".35" stroke-dasharray="2 3"/><circle cx="${x}" cy="${y}" r="8.5" fill="#17202e"/><text x="${x}" y="${y+4}" font-size="10.5" fill="#fff" text-anchor="middle">${i+1}</text>`});
+  const bw=(w-m.l-m.r)/(n-1);
+  for(let i=0;i<n;i++){
+    const tip=`${fdw(a+i)}\n合計 ${vol(tot[i])}件`+(se.length>1?'\n'+[...se].reverse().map(s=>`${s.n} ${vol(s.v[i])}`).join('\n'):`\n前の期間 ${vol(prev[i])}件`);
+    o+=`<rect class="hit" x="${X(i)-bw/2}" y="${m.t}" width="${bw}" height="${h-m.t-m.b}" data-tip="${esc(tip)}" ${A({f:{day:a+i}})}/>`;
+  }
+  el.innerHTML=`<svg viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="発話量の日別推移">${o}</svg>`;
+  $('#events').innerHTML=ev.map((e,i)=>`<button ${A({f:{day:e.d}})}><b>${i+1}</b>${fd(e.d)} ${leaf?'':esc(e.title)+'：'}${esc(e.l)}</button>`).join('');
+}
+function events(){
+  const [a,b]=range(true),r=[];
+  TITLES.forEach((t,i)=>{if(SCOPE[S.node][i])t.ev.forEach(e=>{if(e.d>=a&&e.d<=b)r.push({d:e.d,l:e.l,title:t.name,sc:e.x*t.base})})});
+  return r.sort((x,y)=>y.sc-x.sc);
+}
+function rIns(){
+  const D=q({raw:true}),V=q({raw:true,prev:true}),out=[],nT=TOPICS.length,leaf=isTitle(S.node),nm=NODES[S.node].name;
+  $('#insnote').textContent=`${nm}の直近${S.P}日間から自動抽出`;
+  if(D.length<40){$('#ins').innerHTML='<p class="empty">発話が少ないため、傾向を抽出できません。期間を長くするか、上の粒度に移ってください。</p>';return}
+  const [a]=range(true),n=S.P,all=sent(D),tc=count(D,nT,p=>p.tp),tv=count(V,nT,p=>p.tp);
+  // 急増日と要因
+  const day=count(D,n,p=>p.d-a),med=[...day].sort((x,y)=>x-y)[Math.floor(n/2)]||1,mx=Math.max(...day),di=day.indexOf(mx),ratio=mx/med;
+  if(ratio>=1.3){
+    const dd=D.filter(p=>p.d===a+di),ex=(len,fn)=>{const x=count(dd,len,fn),t=count(D,len,fn);return x.map((v,i)=>v-(t[i]-v)/(n-1))};
+    const te=ex(nT,p=>p.tp),ti=te.indexOf(Math.max(...te)),pos=te.reduce((s,v)=>s+Math.max(0,v),0)||1;
+    const ge=ex(TITLES.length,p=>p.t),g=TITLES[ge.indexOf(Math.max(...ge))].name,e=events().find(x=>Math.abs(x.d-a-di)<=1);
+    out.push({h:`${fd(a+di)}に発話が平常日の${ratio.toFixed(1)}倍に増加`,b:`増加分の約${Math.round(te[ti]/pos*100)}%は「${TOPICS[ti].name}」。${leaf?'':`タイトル別では${g}の増加が最大。`}${e?`同時期の出来事は「${leaf?'':e.title+' '}${e.l}」。`:''}`,a:{day:a+di}});
+  }
+  // 不満の集中
+  let best=null;
+  TOPICS.forEach((t,i)=>{const x=D.filter(p=>p.tp===i);if(x.length<8)return;const s=sent(x),sc=x.length*s.n*(s.n-all.n);if(!best||sc>best.sc)best={i,s,sc,x}});
+  if(best&&best.sc>0)out.push({h:`不満は「${TOPICS[best.i].name}」に集中`,b:`ネガティブ率は${Math.round(best.s.n*100)}%で、全体の${Math.round(all.n*100)}%を上回る。${topWords(best.x.filter(p=>p.s<0),3)}を含む発話が目立つ。`,hy:TOPICS[best.i].hint,a:{topic:best.i,sent:-1}});
+  // 伸びた話題
+  const inc=tc.map((c,i)=>c-tv[i]),ii=inc.indexOf(Math.max(...inc));
+  if(inc[ii]>5&&tv[ii]>2)out.push({h:`最も伸びた話題は「${TOPICS[ii].name}」`,b:`前の${n}日間から${dl(tc[ii],tv[ii]).replace(/[▲▼] ?/,'')}。発話全体に占める割合は${pct(tv[ii],V.length).toFixed(0)}%から${pct(tc[ii],D.length).toFixed(0)}%に変化。`,hy:best&&best.i===ii?null:TOPICS[ii].hint,a:{topic:ii}});
+  // 年代の偏り
+  const ac=count(D,5,p=>p.age);let ab=null;
+  for(let g=0;g<5;g++)for(let i=0;i<nT;i++){const c=D.filter(p=>p.age===g&&p.tp===i).length;if(c<12)continue;const l=c/ac[g]/(tc[i]/D.length),sc=(l-1)*Math.sqrt(c);if(!ab||sc>ab.sc)ab={g,i,l,sc,c}}
+  if(ab&&ab.l>1.15)out.push({h:`${AGES[ab.g]}は「${TOPICS[ab.i].name}」への関心が高い`,b:`この話題を語る割合が全年代平均の${ab.l.toFixed(1)}倍。該当する発話は推計${vol(ab.c)}件。`,a:{age:ab.g,topic:ab.i}});
+  // 上位の粒度との差／評価の高い話題
+  const par=NODES[S.node].parent;
+  if(par){
+    const B=q({node:par,raw:true}),bc=count(B,nT,p=>p.tp);let r=null;
+    tc.forEach((c,i)=>{if(c<10)return;const l=c/D.length/(bc[i]/B.length);if(!r||l>r.l)r={i,l}});
+    if(r&&r.l>1.08)out.push({h:`${NODES[par].name}全体より「${TOPICS[r.i].name}」が話題になりやすい`,b:`話題に占める割合が${r.l.toFixed(1)}倍。${topWords(D.filter(p=>p.tp===r.i),3)}がよく使われる。`,a:{topic:r.i}});
+  }else{
+    let r=null;TOPICS.forEach((t,i)=>{const s=sent(D.filter(p=>p.tp===i));if(!r||s.net>r.s.net)r={i,s}});
+    out.push({h:`評価が最も高い話題は「${TOPICS[r.i].name}」`,b:`ポジティブ率は${Math.round(r.s.p*100)}%で、全体の${Math.round(all.p*100)}%を上回る。`,a:{topic:r.i,sent:1}});
+  }
+  $('#ins').innerHTML=out.map(x=>`<article class="in"><h3>${esc(x.h)}</h3><p>${esc(x.b)}</p>${x.hy?`<p class="hyp">仮説：${esc(x.hy)}</p>`:''}<button class="link" ${A({only:x.a})}>該当する発話を見る</button></article>`).join('');
+}
+function rCmp(){
+  const leaf=isTitle(S.node),par=leaf?NODES[S.node].parent:S.node,ids=kids(par);
+  $('#cmph').textContent=leaf?`${NODES[par].name}の他タイトルとの比較`:`${NODES[par].name}の内訳`;
+  const C=q({node:par}),V=q({node:par,prev:true}),D=q({node:par,ex:'day'}),[a]=range(true);
+  const rows=ids.map(id=>{const f=p=>SCOPE[id][p.t],c=C.filter(f),tp=count(c,TOPICS.length,p=>p.tp);
+    return{id,c,v:V.filter(f).length,s:sent(c),e:c.reduce((s,p)=>s+p.like+p.rp,0)/(c.length||1),d:count(D.filter(f),S.P,p=>p.d-a),tp:c.length?TOPICS[tp.indexOf(Math.max(...tp))].name:'—'}}).sort((x,y)=>y.c.length-x.c.length);
+  $('#cmp').innerHTML=`<table><thead><tr><th>名前</th><th class="r">発話量</th><th class="r">${cmpLabel()}</th><th>推移</th><th>ポジ・中立・ネガ</th><th class="r">反応/件</th><th>最多の話題</th></tr></thead><tbody>${rows.map(r=>{
+    const m=Math.max(1,...r.d);
+    return`<tr class="${r.id===S.node?'on':''}"><td><button ${A({node:r.id})}>${esc(NODES[r.id].name)}</button></td><td class="r">${vol(r.c.length)}</td><td class="r">${dl(r.c.length,r.v)}</td><td><svg viewBox="0 0 110 24" style="width:110px;height:24px" aria-hidden="true"><polyline points="${r.d.map((v,i)=>`${(i/(S.P-1)*108+1).toFixed(1)},${(22-v/m*20).toFixed(1)}`).join(' ')}" fill="none" stroke="#2f4b7c" stroke-width="1.5"/></svg></td><td data-tip="ポジティブ ${Math.round(r.s.p*100)}%\nネガティブ ${Math.round(r.s.n*100)}%">${sbar(r.s.p,r.s.n)}</td><td class="r">${r.e.toFixed(1)}</td><td>${r.tp}</td></tr>`}).join('')}</tbody></table>`;
+}
+const tw=(s,f)=>[...s].reduce((a,c)=>a+(c.charCodeAt(0)<256?.58:1),0)*f;
+function rScatter(){
+  const D=q({ex:'topic'}),V=q({ex:'topic',prev:true}),vc=count(V,TOPICS.length,p=>p.tp),el=$('#scatter'),w=Math.max(280,el.clientWidth),h=330,m={l:44,r:14,t:16,b:36};
+  const it=TOPICS.map((t,i)=>{const x=D.filter(p=>p.tp===i);return{i,n:t.name,c:x.length,s:sent(x).net*100,g:Math.max(-100,Math.min(200,vc[i]>2?(x.length/vc[i]-1)*100:0))}}).filter(x=>x.c>2);
+  if(!it.length){el.innerHTML='<p class="empty">表示できる話題がありません。絞り込みを減らしてください。</p>';return}
+  const ext=(k,z)=>{let a=Math.min(z,...it.map(x=>x[k])),b=Math.max(z,...it.map(x=>x[k]));const p=(b-a||20)*.16;return[a-p,b+p]};
+  const [x0,x1]=ext('s',0),[y0,y1]=ext('g',0),X=v=>m.l+(v-x0)/(x1-x0)*(w-m.l-m.r),Y=v=>h-m.b-(v-y0)/(y1-y0)*(h-m.t-m.b),mc=Math.max(...it.map(x=>x.c));
+  let o=`<rect x="${m.l}" y="${m.t}" width="${w-m.l-m.r}" height="${h-m.t-m.b}" fill="#f7f8fa"/><line x1="${X(0)}" x2="${X(0)}" y1="${m.t}" y2="${h-m.b}" stroke="#aab4c1"/><line x1="${m.l}" x2="${w-m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="#aab4c1"/>
+  <text x="${m.l+6}" y="${m.t+14}" font-size="11" fill="#5a6575">不満を伴って増加</text><text x="${w-m.r-6}" y="${m.t+14}" font-size="11" fill="#5a6575" text-anchor="end">好評で増加</text>
+  <text x="${m.l-6}" y="${Y(0)+4}" font-size="11" fill="#5a6575" text-anchor="end">±0%</text><text x="${m.l-6}" y="${m.t+10}" font-size="11" fill="#5a6575" text-anchor="end">${Math.round(y1)}%</text><text x="${m.l-6}" y="${h-m.b}" font-size="11" fill="#5a6575" text-anchor="end">${Math.round(y0)}%</text>
+  <text x="${m.l}" y="${h-10}" font-size="11" fill="#5a6575">← ネガティブ優勢</text><text x="${w-m.r}" y="${h-10}" font-size="11" fill="#5a6575" text-anchor="end">ポジティブ優勢 →</text>`;
+  it.sort((a,b)=>b.c-a.c).forEach(p=>{p.x=X(p.s);p.y=Y(p.g);p.r=5+Math.sqrt(p.c/mc)*17});
+  const box=it.map(p=>[p.x-p.r*.7,p.y-p.r*.7,p.x+p.r*.7,p.y+p.r*.7]);let lab='';
+  it.forEach((p,k)=>{
+    const t=tw(p.n,11),cand=[[p.x+p.r+3,p.y-7],[p.x-p.r-3-t,p.y-7],[p.x-t/2,p.y-p.r-16],[p.x-t/2,p.y+p.r+2]];
+    let b=null;for(const[cx,cy]of cand){const r=[cx,cy,cx+t,cy+14];if(r[0]<m.l||r[2]>w-2||r[1]<m.t||r[3]>h-m.b+4)continue;const c=box.reduce((s,q,j)=>j===k?s:s+Math.max(0,Math.min(r[2],q[2])-Math.max(r[0],q[0]))*Math.max(0,Math.min(r[3],q[3])-Math.max(r[1],q[1])),0);if(!b||c<b.c)b={r,c};if(!c)break}
+    const sel=S.f.topic===p.i;
+    o+=`<circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="${p.s>=0?'#0f8b8d':'#d4502f'}" fill-opacity=".62" stroke="${sel?'#17202e':'#fff'}" stroke-width="${sel?3:1}" style="cursor:pointer" data-tip="${esc(`${p.n}\n発話量 ${vol(p.c)}件\n増減 ${Math.round(p.g)}%\nポジ率−ネガ率 ${Math.round(p.s)}pt`)}" ${A({f:{topic:p.i}})}/>`;
+    if(b){box.push(b.r);lab+=`<text x="${b.r[0]}" y="${b.r[1]+11}" font-size="11" fill="#17202e" stroke="#f7f8fa" stroke-width="3" paint-order="stroke" pointer-events="none">${p.n}</text>`}
+  });
+  el.innerHTML=`<svg viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="話題ごとの評価と増減">${o}${lab}</svg>`;
+}
+function rTs(){
+  const f=S.f,keep=f.sent;f.sent=null;const D=q({ex:'topic'});f.sent=keep;
+  const it=TOPICS.map((t,i)=>{const x=D.filter(p=>p.tp===i);return{i,n:t.name,c:x.length,s:sent(x)}}).filter(x=>x.c).sort((a,b)=>b.c-a.c);
+  $('#ts').innerHTML=`<div class="tsr tsh"><span>話題</span><span class="r">ネガティブ率</span><span>ポジティブ率</span><span class="r">発話量</span></div>`+it.map(x=>`<div class="tsr ${f.topic===x.i?'on':''}"><button ${A({f:{topic:x.i}})} title="${x.n}">${x.n}</button><button class="half l" ${A({f:{topic:x.i,sent:-1}})} aria-label="${x.n}のネガティブ"><i style="width:${x.s.n*82}%;background:var(--neg)"></i><span>${Math.round(x.s.n*100)}%</span></button><button class="half" ${A({f:{topic:x.i,sent:1}})} aria-label="${x.n}のポジティブ"><i style="width:${x.s.p*82}%;background:var(--pos)"></i><span>${Math.round(x.s.p*100)}%</span></button><span class="r">${vol(x.c)}</span></div>`).join('');
+}
+function rTypes(){
+  const D=q({ex:'type'}),V=q({ex:'type',prev:true}),c=count(D,6,p=>p.c.ty),v=count(V,6,p=>p.c.ty),mx=Math.max(1,...c);
+  $('#types').innerHTML=TYPES.map((t,i)=>({t,i})).sort((a,b)=>c[b.i]-c[a.i]).map(({t,i})=>{const s=pct(c[i],D.length),d=s-pct(v[i],V.length);return`<button class="tyr ${S.f.type===i?'on':''}" aria-pressed="${S.f.type===i}" ${A({f:{type:i}})}><div class="t">${t.n}<span>${s.toFixed(1)}%（${d>=0?'+':''}${d.toFixed(1)}pt） ${vol(c[i])}件</span></div><div class="tr"><i style="width:${c[i]/mx*100}%"></i></div></button>`}).join('');
+}
+function rNet(){
+  const D=q({ex:'word'}),el=$('#net'),w=Math.max(300,el.clientWidth),h=400;
+  const N=[...wcount(D).values()].sort((a,b)=>b.c-a.c).slice(0,w<460?18:28);
+  if(N.length<3){el.innerHTML='<p class="empty">語が少ないため表示できません。絞り込みを減らしてください。</p>';return}
+  const ix=new Map(N.map((x,i)=>[x.w,i])),pc=new Map();
+  for(const p of D){const a=p.c.words.map(x=>ix.get(x)).filter(x=>x!=null).sort((x,y)=>x-y);for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++){const k=a[i]*100+a[j];pc.set(k,(pc.get(k)||0)+1)}}
+  const L=[...pc].filter(x=>x[1]>1).map(([k,c])=>{const a=Math.floor(k/100),b=k%100;return{a,b,s:c/Math.sqrt(N[a].c*N[b].c)}}).sort((x,y)=>y.s-x.s).slice(0,46);
+  const mc=N[0].c;
+  N.forEach((p,i)=>{p.r=4+Math.sqrt(p.c/mc)*13;p.w2=Math.max(tw(p.w,12),p.r*2)+8;const t=i*2.4,r=Math.sqrt(i/N.length);p.x=w/2+Math.cos(t)*r*w*.4;p.y=h/2+Math.sin(t)*r*h*.38});
+  const clamp=p=>{p.x=Math.max(p.w2/2+2,Math.min(w-p.w2/2-2,p.x));p.y=Math.max(p.r+6,Math.min(h-p.r-20,p.y))};
+  for(let k=0;k<260;k++){
+    const al=1-k/260;
+    N.forEach(p=>{p.fx=(w/2-p.x)*.012;p.fy=(h/2-p.y)*.028});
+    for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const a=N[i],b=N[j],dx=a.x-b.x||.1,dy=a.y-b.y||.1,d2=dx*dx+dy*dy+40,f=1500/d2,d=Math.sqrt(d2);a.fx+=dx/d*f*2;a.fy+=dy/d*f*2;b.fx-=dx/d*f*2;b.fy-=dy/d*f*2}
+    L.forEach(l=>{const a=N[l.a],b=N[l.b],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,f=(d-72)*.05*(.4+l.s);a.fx+=dx/d*f;a.fy+=dy/d*f;b.fx-=dx/d*f;b.fy-=dy/d*f});
+    N.forEach(p=>{p.x+=p.fx*al;p.y+=p.fy*al;clamp(p)});
+  }
+  for(let k=0;k<90;k++){for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const a=N[i],b=N[j],dx=a.x-b.x,dy=a.y-b.y,ox=(a.w2+b.w2)/2-Math.abs(dx),oy=a.r+b.r+18-Math.abs(dy);if(ox>0&&oy>0){if(ox<oy){const s=(dx<0?-1:1)*ox/3;a.x+=s;b.x-=s}else{const s=(dy<0?-1:1)*oy/3;a.y+=s;b.y-=s}}}N.forEach(clamp)}
+  const col=p=>{const x=(p.p-p.n)/p.c;return x>.3?'#0f8b8d':x<-.2?'#d4502f':'#8391a5'};
+  el.innerHTML=`<svg viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="共起ネットワーク">${L.map(l=>`<line x1="${N[l.a].x}" y1="${N[l.a].y}" x2="${N[l.b].x}" y2="${N[l.b].y}" stroke="#aeb8c5" stroke-width="${.7+l.s*4}" stroke-opacity=".6"/>`).join('')}${N.map(p=>`<g style="cursor:pointer" data-tip="${esc(`${p.w}\n${vol(p.c)}件\nポジ ${Math.round(pct(p.p,p.c))}% ・ ネガ ${Math.round(pct(p.n,p.c))}%`)}" ${A({f:{word:p.w}})}><circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="${col(p)}" ${S.f.word===p.w?'stroke="#ffd84d" stroke-width="6" paint-order="stroke"':''}/><text x="${p.x}" y="${p.y+p.r+13}" font-size="12" text-anchor="middle" fill="#17202e" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(p.w)}</text></g>`).join('')}</svg>`;
+}
+function rWords(){
+  const par=NODES[S.node].parent;if(!par&&S.wm==='char')S.wm='freq';
+  seg('#wmode',[['freq','頻出'],['rise','急上昇'],...(par?[['char','特徴的']]:[])],S.wm,'wm');
+  const D=q({ex:'word'}),m=[...wcount(D).values()];let note='出現した発話の多い順',lab=x=>`${vol(x.c)}件`;
+  if(S.wm==='freq')m.forEach(x=>x.sc=x.c);
+  else{
+    const B=S.wm==='rise'?q({ex:'word',prev:true}):q({node:par,ex:'word'}),b=wcount(B),k=S.wm==='rise'?1:(B.length||1)/(D.length||1);
+    m.forEach(x=>{const y=(b.get(x.w)||{c:0}).c;x.l=S.wm==='rise'?(x.c+2)/(y+2):x.c*k/Math.max(1,y);x.sc=x.c<6?0:x.l});
+    note=S.wm==='rise'?`${cmpLabel()}で伸びた順`:`${NODES[par].name}全体より出やすい順`;lab=x=>`${x.l.toFixed(1)}倍 ${vol(x.c)}件`;
+  }
+  $('#wnote').textContent=note;
+  const r=m.filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc||b.c-a.c).slice(0,24);
+  $('#words').innerHTML=r.length?r.map(x=>`<button class="w ${S.f.word===x.w?'on':''}" aria-pressed="${S.f.word===x.w}" ${A({f:{word:x.w}})}><span class="nm">${esc(x.w)}</span><span class="m">${lab(x)}</span>${sbar(x.p/x.c,x.n/x.c)}</button>`).join(''):'<p class="empty">該当する語がありません。</p>';
+}
+function rAge(){
+  const f=S.f,keep=f.age;f.age=null;const D=q({ex:'topic'});f.age=keep;
+  const ac=count(D,5,p=>p.age),tc=count(D,TOPICS.length,p=>p.tp),cc=count(D,TOPICS.length*5,p=>p.tp*5+p.age),N=D.length||1;
+  let o='<span></span>'+AGES.map((a,i)=>`<div class="h">${a}<b>${Math.round(ac[i]/N*100)}%</b></div>`).join('');
+  TOPICS.map((t,i)=>i).filter(i=>tc[i]).sort((a,b)=>tc[b]-tc[a]).forEach(i=>{
+    o+=`<span class="rn" title="${TOPICS[i].name}">${TOPICS[i].name}</span>`;
+    AGES.forEach((a,g)=>{const c=cc[i*5+g],few=c<4,l=ac[g]?c/ac[g]/(tc[i]/N):0,al=few?0:Math.max(.04,Math.min(.92,(l-.5)*.5));
+      o+=`<button class="${f.age===g&&f.topic===i?'on':''}" style="background:rgba(47,75,124,${al});color:${al>.5?'#fff':'#17202e'}" data-tip="${a} × ${TOPICS[i].name}\n推計 ${vol(c)}件${few?'\n件数が少ないため倍率は非表示':''}" ${A({f:{age:g,topic:i}})}>${few?'–':l.toFixed(1)}</button>`});
+  });
+  $('#mx').innerHTML=o;
+  const G=q(),fm=G.filter(p=>p.g).length/(G.length||1)*100;
+  $('#gen').innerHTML=G.length?`<div style="width:${100-fm}%;background:#2f4b7c">男性 ${Math.round(100-fm)}%</div><div style="width:${fm}%;background:#8a62a6">女性 ${Math.round(fm)}%</div>`:'';
+}
+function rHeat(){
+  const D=q(),[a,b]=range(false),nd=Array(7).fill(0);for(let d=a;d<=b;d++)nd[dow(d)]++;
+  const c=count(D,168,p=>dow(p.d)*24+p.h).map((v,i)=>v/(nd[Math.floor(i/24)]||1)),mx=Math.max(.01,...c),ord=[1,2,3,4,5,6,0];
+  let o='<span></span>'+Array.from({length:24},(_,h)=>`<span class="x">${h%3?'':h}</span>`).join('');
+  ord.forEach(w=>{o+=`<span class="y">${DW[w]}</span>`;for(let h=0;h<24;h++){const v=c[w*24+h];o+=`<div class="c" style="background:rgba(47,75,124,${(.05+v/mx*.92).toFixed(2)})" data-tip="${DW[w]}曜 ${h}時台\n平均 ${vol(Math.round(v))}件"></div>`}});
+  $('#hm').innerHTML=o;
+  const hc=count(D,24,p=>p.h),ph=hc.indexOf(Math.max(...hc)),i=c.indexOf(Math.max(...c));
+  $('#hnote').textContent=D.length?`最も多いのは${ph}時台で、全体の${pct(hc[ph],D.length).toFixed(0)}%。${on('day')?'':`曜日別では${DW[Math.floor(i/24)]}曜の${i%24}時台が山になっています。`}`:'';
+}
+function rPosts(){
+  seg('#psort',[['eng','反応が多い順'],['new','新しい順']],S.sort,'sort');
+  const D=q(),seen=new Set(),tm=p=>p.d*1440+p.h*60+p.m;
+  const L=[...D].sort(S.sort==='eng'?(a,b)=>b.like+b.rp-a.like-a.rp:(a,b)=>tm(b)-tm(a)).filter(p=>!seen.has(p.c.text)&&seen.add(p.c.text));
+  $('#pcount').textContent=`推計${vol(D.length)}件。同じ文面はまとめて表示`;
+  const mk=t=>{let e=esc(t);return on('word')?e.replaceAll(esc(S.f.word),`<mark>${esc(S.f.word)}</mark>`):e};
+  $('#posts').innerHTML=L.length?L.slice(0,S.more).map(p=>`<article class="post"><div class="mt"><span>@dummy_${String(p.uid).padStart(5,'0')}</span><span>${fd(p.d)} ${p.h}:${String(p.m).padStart(2,'0')}</span><span>${AGES[p.age]}・${p.g?'女性':'男性'}</span></div><p>${mk(p.c.text)}</p><div class="mt"><span class="tag-${p.s}">${SN[p.s]}</span><span>${TOPICS[p.tp].name}</span><span>${TYPES[p.c.ty].n}</span><span>いいね ${p.like.toLocaleString()}</span><span>リポスト ${p.rp.toLocaleString()}</span></div></article>`).join(''):'<p class="empty">条件に合う発話がありません。画面上部の絞り込みを減らしてください。</p>';
+  $('#morebox').innerHTML=L.length>S.more?`<button class="more" ${A({more:1})}>さらに表示</button>`:'';
+}
+function render(){[rBar,rNav,rKpi,rTrend,rIns,rCmp,rScatter,rTs,rTypes,rNet,rWords,rAge,rHeat,rPosts].forEach(f=>f())}
+
+/* ========== 5. 操作 ========== */
+document.addEventListener('click',ev=>{
+  const el=ev.target.closest('[data-a]');if(!el)return;
+  const key=el.dataset.a,a=JSON.parse(key),host=el.closest('[id]');
+  $('#tip').style.display='none';
+  if(a.more){S.more+=8;rPosts();return}
+  S.more=8;
+  if(a.node){S.node=a.node;S.f.word=null}
+  if(a.clear)S.f={};
+  if(a.only)S.f={...a.only};
+  if(a.set){Object.assign(S,a.set);if('P'in a.set)S.f.day=null}
+  if(a.f){const same=Object.entries(a.f).every(([k,v])=>S.f[k]===v);for(const k in a.f)S.f[k]=same?null:a.f[k]}
+  render();
+  if(host&&host.id){const b=[...document.querySelectorAll(`#${host.id} button[data-a]`)].find(x=>x.dataset.a===key);if(b)b.focus({preventScroll:true})}
+  if(a.only)$('#postsec').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+});
+document.addEventListener('mousemove',ev=>{
+  const t=$('#tip'),el=ev.target.closest&&ev.target.closest('[data-tip]');
+  if(!el){t.style.display='none';return}
+  t.textContent=el.dataset.tip;t.style.display='block';
+  const r=t.getBoundingClientRect();
+  t.style.left=Math.max(4,Math.min(innerWidth-r.width-8,ev.clientX+14))+'px';
+  t.style.top=(ev.clientY+r.height+22>innerHeight?ev.clientY-r.height-12:ev.clientY+16)+'px';
+});
+$('#csv').addEventListener('click',()=>{
+  const c=v=>`"${String(v).replace(/"/g,'""')}"`,rows=[['id','日時','カテゴリ','機種・ジャンル','タイトル','話題','感情','発話の目的','年代','性別','キーワード','本文','いいね','リポスト']];
+  q().forEach(p=>{const n=path(TITLES[p.t].id).map(i=>NODES[i].name),d=dayDate(p.d).toISOString().slice(0,10);
+    rows.push([p.id,`${d} ${String(p.h).padStart(2,'0')}:${String(p.m).padStart(2,'0')}`,n[1],n[2],n[3],TOPICS[p.tp].name,SN[p.s],TYPES[p.c.ty].n,AGES[p.age],p.g?'女性':'男性',p.c.words.join('|'),p.c.text,p.like,p.rp])});
+  const u=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(c).join(',')).join('\r\n')],{type:'text/csv'})),l=document.createElement('a');
+  l.href=u;l.download=`dummy_posts_${S.node}_${S.P}d.csv`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+});
+let rz,lw=innerWidth;addEventListener('resize',()=>{if(innerWidth===lw)return;lw=innerWidth;clearTimeout(rz);rz=setTimeout(()=>{rTrend();rScatter();rNet()},150)});
+render();
+</script>
+</body>
+</html>

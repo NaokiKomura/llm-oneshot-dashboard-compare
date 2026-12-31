@@ -1,0 +1,31 @@
+--- a/outputs/high/claude-sonnet-5-6.as-generated.html
++++ b/outputs/high/claude-sonnet-5-6.html
+@@ -220,7 +220,7 @@
+   for(const r of a){let o=m.get(r.k);if(!o)m.set(r.k,o={k:r.k,n:0,pos:0,neg:0});o.n++;if(r.s>0)o.pos++;if(r.s<0)o.neg++}
+   return [...m.values()].sort((x,y)=>y.n-x.n);
+ }
+-const top=a=>kwStats(a)[0]?.k||'—';
++const topKw=a=>kwStats(a)[0]?.k||'—';
+ const num=n=>n>=10000?(n/10000).toFixed(1)+'万':n.toLocaleString();
+ const sign=(v,u='%')=>`<span class="${v>=0?'up':'down'}">${v>=0?'▲':'▼'}${Math.abs(v).toFixed(1)}${u}</span>`;
+ const rate=(a,b)=>b?sign((a-b)/b*100):'<span class="hint">—</span>';
+@@ -277,16 +277,16 @@
+   if(w&&c.length&&p.length){
+     const delta=TOPICS.map((_,i)=>(c.filter(r=>r.t===i).length/c.length-p.filter(r=>r.t===i).length/p.length)*100);
+     const i=delta.indexOf(Math.max(...delta));
+-    out.push(['🔥 構成比が伸びたトピック',`<b>${TOPICS[i]}（+${delta[i].toFixed(1)}pt）</b>中心ワードは「${top(c.filter(r=>r.t===i))}」`,act('topic',i),'#f59e42']);
++    out.push(['🔥 構成比が伸びたトピック',`<b>${TOPICS[i]}（+${delta[i].toFixed(1)}pt）</b>中心ワードは「${topKw(c.filter(r=>r.t===i))}」`,act('topic',i),'#f59e42']);
+   }
+   const ni=sT.reduce((m,s,i)=>s.neg>sT[m].neg?i:m,0),negs=byT[ni].filter(r=>r.s<0);
+   if(negs.length){
+     let where='';
+     if(n.c){const g=group(negs,childIndex(n),n.c.length).map(x=>x.length),j=g.indexOf(Math.max(...g));where=`<br>ネガの${(g[j]/negs.length*100).toFixed(0)}%は「${n.c[j].n}」由来`}
+-    out.push(['⚠️ 最大の課題',`<b>${TOPICS[ni]}（ネガ率 ${sT[ni].nr.toFixed(0)}%）</b>不満の中心は「${top(negs)}」${where}`,act('topic',ni),'#e5484d']);
++    out.push(['⚠️ 最大の課題',`<b>${TOPICS[ni]}（ネガ率 ${sT[ni].nr.toFixed(0)}%）</b>不満の中心は「${topKw(negs)}」${where}`,act('topic',ni),'#e5484d']);
+   }
+   const pi=sT.reduce((m,s,i)=>s.pos-s.neg>sT[m].pos-sT[m].neg?i:m,0);
+-  if(sT[pi].pos)out.push(['💚 支持されている点',`<b>${TOPICS[pi]}（ポジ率 ${sT[pi].pr.toFixed(0)}%）</b>「${top(byT[pi].filter(r=>r.s>0))}」が好意的に語られている`,act('topic',pi),'#22a06b']);
++  if(sT[pi].pos)out.push(['💚 支持されている点',`<b>${TOPICS[pi]}（ポジ率 ${sT[pi].pr.toFixed(0)}%）</b>「${topKw(byT[pi].filter(r=>r.s>0))}」が好意的に語られている`,act('topic',pi),'#22a06b']);
+   const req=all.filter(r=>r.i===1);
+   if(req.length){const k=kwStats(req)[0];out.push(['🙋 最も多い要望',`<b>「${k.k}」の改善・拡充（${k.n}件）</b>要望は全体の${(req.length/all.length*100).toFixed(1)}%`,`data-act="kwi" data-v="1|${k.k}"`,'#8b6cf0'])}
+   if(negs.length)out.push(['👉 打ち手の仮説',`<b>${ACTIONS[ni]}</b>「${TOPICS[ni]}」の不満を起点にした案。原文の確認が必要`,act('topic',ni),'#14a8c4']);

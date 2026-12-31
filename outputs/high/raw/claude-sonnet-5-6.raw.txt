@@ -1,0 +1,448 @@
+ゲーム領域の発話分析ダッシュボードのモックです。以下を `game_x_dashboard.html` として保存し、ブラウザで開いてください。外部ライブラリは不要です。
+
+- **階層**: ゲーム → コンシューマー → Nintendo Switch / Switch 2 → マリオカート ワールド → モード別の5段階です。マリオカート ワールドはSwitch 2向けタイトルのため、階層名を併記しています。
+- **データ**: 2025/5/1〜10/31の架空の投稿を、ブラウザ上で生成します。数値、投稿文、イベントはすべてダミーで、実際の評判ではありません。
+
+```html
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>X発話分析ダッシュボード（モック）</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;background:#f3f5f9;color:#1d2433;font-size:13px}
+header{position:sticky;top:0;z-index:5;background:#111827;color:#fff;padding:10px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:16px}
+.badge{background:#f59e0b;color:#111;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:700}
+.sp{flex:1}
+button{font:inherit;border:1px solid #d5dae5;background:#fff;color:#1d2433;border-radius:6px;padding:4px 10px;cursor:pointer}
+button.on{background:#4f6df5;border-color:#4f6df5;color:#fff}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:14px;padding:14px}
+aside{background:#fff;border-radius:10px;padding:10px;align-self:start;position:sticky;top:62px;max-height:calc(100vh - 76px);overflow:auto}
+.tn{display:flex;justify-content:space-between;gap:6px;padding:5px 6px;border-radius:6px;cursor:pointer}
+.tn:hover{background:#eef1fd}.tn.on{background:#4f6df5;color:#fff}.tn small{opacity:.65}
+.card{background:#fff;border-radius:10px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px #0000000d;min-width:0}
+.card h3{font-size:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.hint{font-weight:400;font-size:11px;color:#7b8498}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.crumb span{cursor:pointer;color:#4f6df5}.crumb{color:#9aa2b3;margin-bottom:4px}
+h2{font-size:21px;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{background:#e6eafd;border-color:#c5cdfa}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border-radius:10px;padding:12px}.kpi b{display:block;font-size:23px;margin:2px 0}
+.up{color:#16845a}.down{color:#d13438}
+.ins{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.in{border:1px solid #e5e8f0;border-left:4px solid #4f6df5;border-radius:8px;padding:10px;line-height:1.6;cursor:pointer}
+.in:hover{background:#f8f9ff}.in b{display:block}
+table{width:100%;border-collapse:collapse}th,td{padding:5px 4px;border-bottom:1px solid #eef0f5;text-align:right;white-space:nowrap}
+th{font-size:11px;color:#7b8498;font-weight:500}td:first-child,th:first-child{text-align:left;white-space:normal}
+tr[data-act]{cursor:pointer}tr[data-act]:hover,tr.on{background:#eef1fd}
+.bar{display:flex;height:9px;border-radius:4px;overflow:hidden;min-width:2px}
+.bar i{display:block;height:100%}
+.mx{overflow:auto}.mx td,.mx th{text-align:center;border:2px solid #fff;font-size:11px}.mx td{cursor:pointer}.mx th{white-space:normal;min-width:42px}
+.cloud{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:center;min-height:140px}
+.cloud span{cursor:pointer;font-weight:700;line-height:1.3}
+.post{border-left:4px solid #ccc;padding:8px 10px;margin-bottom:8px;background:#fafbfc;border-radius:0 8px 8px 0}
+.meta{font-size:11px;color:#7b8498;display:flex;gap:8px;flex-wrap:wrap;margin:2px 0}
+.tag{background:#edf0f6;border-radius:4px;padding:0 6px;color:#475067}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;margin-top:6px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+svg{width:100%;height:auto;display:block}svg text{font-size:11px;fill:#6b7488}
+[data-act]{cursor:pointer}
+#tip{position:fixed;pointer-events:none;background:#111827;color:#fff;padding:6px 9px;border-radius:6px;font-size:12px;white-space:pre-line;display:none;z-index:10}
+@media(max-width:1100px){.g2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.layout{grid-template-columns:minmax(0,1fr)}aside{position:static;max-height:260px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>X 発話分析ダッシュボード</h1><span class="badge">ダミーデータ</span>
+  <span class="sp"></span><span id="period"></span>
+</header>
+<div class="layout">
+  <aside id="tree"></aside>
+  <main>
+    <div id="head"></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="card"><h3>💡 自動インサイト <span class="hint">クリックで該当の発話に絞り込み</span></h3><div class="ins" id="insights"></div></div>
+    <div class="card" id="timeline"></div>
+    <div class="g2"><div class="card" id="children"></div><div class="card" id="topics"></div></div>
+    <div class="g2"><div class="card" id="bubble"></div><div class="card" id="matrix"></div></div>
+    <div class="g2"><div class="card" id="intents"></div><div class="card" id="words"></div></div>
+    <div class="g2"><div class="card" id="persona"></div><div class="card" id="heat"></div></div>
+    <div class="card" id="posts"></div>
+  </main>
+</div>
+<div id="tip"></div>
+<script>
+/* ========== 定義 ========== */
+const START=new Date(2025,4,1), DAYS=184;
+const D=s=>{const [m,d]=s.split('/').map(Number);return Math.round((new Date(2025,m-1,d)-START)/864e5)};
+const fd=i=>{const x=new Date(2025,4,1+i);return (x.getMonth()+1)+'/'+x.getDate()};
+const TOPICS=['ゲーム性・操作','やり込み・ボリューム','価格・課金','オンライン・通信','世界観・演出','アップデート・新情報','不具合・バランス','友達・家族プレイ','配信・大会','購入・入手'];
+const INTENTS=['称賛','要望','不満','質問・困りごと','利用・購入意向','離脱の兆し','実況・共有'];
+const PERSONAS=['ライト層','コアゲーマー','ファミリー層','配信・動画勢','社会人','学生'];
+const SENT={'1':['ポジティブ','#22a06b'],'0':['ニュートラル','#c5ccd8'],'-1':['ネガティブ','#e5484d']};
+const COL=['#4f6df5','#f59e42','#22b07d','#e2557b','#8b6cf0','#14a8c4','#c9a227','#8a94a6','#9b5d3a','#5b8c2a'];
+const ACTIONS=['操作・難易度設定の選択肢拡充と、序盤のコツの発信','やり込み目標と報酬の追加、遊び方の周知','価格に見合う価値の訴求、体験版やセールの検討','通信障害の状況告知、切断対策とマッチング条件の見直し','好評な演出・音楽を切り抜きやサントラ施策に展開','次回情報の公開時期を示し、期待の空白を埋める','不具合の対応状況と調整意図をパッチノートで明示','招待機能やペア企画で「誰かと遊ぶ」動機を強化','配信ガイドライン整備とクリエイター施策','在庫・入手方法の案内を一元化'];
+const KW=[['操作感','テンポ','難易度','爽快感'],['やり込み要素','ボリューム','収集要素','周回'],['価格設定','課金要素','セール','コスパ'],['マッチング','通信の安定性','フレンド機能','ロビー'],['グラフィック','BGM','ストーリー','キャラデザ'],['アップデート','公式情報','追加コンテンツ','今後の予定'],['バランス調整','不具合対応','動作の安定性','セーブ周り'],['協力プレイ','家族プレイ','フレンド対戦','通話プレイ'],['実況配信','大会','切り抜き動画','配信企画'],['予約','在庫状況','ダウンロード版','同梱版']];
+
+/* 葉ノード: 名前, 投稿内の呼称, 日次基準量, 設定 */
+function L(n,s,base,o={}){
+  const w=[16,12,9,9,11,11,9,8,8,7], p=[.45,.15,-.25,-.15,.6,.25,-.5,.5,.3,0];
+  for(const k in o.w||{}) w[k]*=o.w[k];
+  for(const k in o.p||{}) p[k]=o.p[k];
+  const ev=(o.ev||[]).map(e=>({day:D(e[0]),name:e[1],m:e[2],t:e[3],s:e[4],g:n}));
+  const rel=o.rel?D(o.rel):null;
+  if(rel!==null) ev.push({day:rel,name:'発売',m:1.5,t:9,s:.3,g:n});
+  return {n,s,base,w,p,ev,rel,kw:KW.map((a,i)=>(o.k&&o.k[i])||a)};
+}
+const DEF={n:'ゲーム',c:[
+ {n:'コンシューマーゲーム',c:[
+  {n:'Nintendo Switch / Switch 2',c:[
+   {n:'マリオカート ワールド',c:[
+    L('グランプリ・レース全般','マリカワ',24,{rel:'6/5',w:{0:2,2:1.5},p:{2:-.5},k:{0:['ドリフトの操作感','ショートカット','壁走り','アイテムの駆け引き'],2:['ソフト価格','本体セットの価格','ダウンロード版の価格'],4:['BGM','コースの景色','キャラの衣装']},ev:[['8/6','衣装追加アップデート',1.6,5,.3]]}),
+    L('サバイバル','マリカワ',11,{rel:'6/5',w:{0:1.5,6:1.5},p:{0:.65},k:{0:['サバイバルの緊張感','脱落ルール','逆転要素'],6:['終盤のアイテムバランス','後方からの集中攻撃']},ev:[['7/12','サバイバル杯',2,8,.4]]}),
+    L('フリーラン','マリカワ',11,{rel:'6/5',w:{1:3,4:2,3:.4},p:{1:-.1},k:{1:['Pスイッチのミッション','ピーチメダル集め','探索のご褒美','ミッションの達成状況表示'],4:['オープンワールドの景色','ドライブBGM','フォトモード']},ev:[['9/12','探索の小ネタが拡散',2.2,1,.4]]}),
+    L('オンライン対戦','マリカワ',13,{rel:'6/5',w:{3:4,6:1.5},p:{3:-.2},k:{3:['コース選択の仕様','3周コースの出現率','マッチング','通信の安定性'],6:['レート変動','アイテムバランス']},ev:[['6/26','コース選択仕様の変更',3.2,3,-.55],['7/30','オンライン仕様の改善',2,3,.5]]})
+   ]},
+   L('Pokémon LEGENDS Z-A','Z-A',24,{rel:'10/16',w:{0:1.3,4:1.3},p:{4:.2,0:.55},k:{0:['リアルタイムバトル','捕獲アクション','ZAロワイヤル'],4:['ミアレシティの街並み','メガシンカ演出','建物の質感']},ev:[['7/22','公式番組で新情報',3,5,.3],['9/12','追加映像公開',2.5,5,.2]]}),
+   L('スプラトゥーン3','スプラ',20,{w:{3:2,6:1.6},p:{3:-.35},k:{6:['ブキバランス','スペシャル性能','ステージ構成']},ev:[['6/12','大型アップデート',2.5,6,.2],['9/13','フェス開催',2,7,.3]]}),
+   L('あつまれ どうぶつの森','あつ森',12,{w:{4:2,7:1.8,8:.4},p:{4:.75,7:.7},k:{4:['島クリエイト','家具のデザイン','季節の雰囲気'],5:['追加アップデート','新要素の噂','Switch 2対応']},ev:[['10/30','大型アップデート発表',8,5,.55]]})
+  ]},
+  {n:'PlayStation 5',c:[
+   L('モンスターハンターワイルズ','ワイルズ',25,{w:{6:2.8,0:1.3},p:{6:-.65,0:.35},k:{0:['武器の手触り','狩りのテンポ','集中モード'],6:['動作の安定性','PC版の最適化','難易度バランス']},ev:[['6/30','無料アップデート第2弾',2.5,5,.2],['9/29','追加アップデート',2,6,.1]]}),
+   L('Ghost of Yōtei','Yōtei',13,{rel:'10/2',w:{4:2.5},p:{4:.8,2:-.15},k:{4:['蝦夷地の風景','和の世界観','戦闘演出','音楽']},ev:[['7/11','公式番組',3,5,.3]]}),
+   L('ELDEN RING NIGHTREIGN','ナイトレイン',14,{rel:'5/30',w:{7:2,0:1.5},p:{7:.4},k:{0:['ボス戦の難易度','立ち回り','探索ルート'],7:['3人協力','野良マルチ','ソロ攻略']},ev:[['7/30','強化ボス追加',1.8,0,.1]]})
+  ]}
+ ]},
+ {n:'スマホゲーム',c:[
+  {n:'RPG・育成',c:[
+   L('原神','原神',22,{w:{2:1.8,4:1.5},p:{2:-.2},k:{2:['ガチャの天井','石の配布量','限定キャラ'],1:['探索要素','聖遺物周回','高難度コンテンツ']},ev:[['6/18','新バージョン配信',1.8,5,.3],['9/10','新地域の実装',3,4,.4]]}),
+   L('Fate/Grand Order','FGO',20,{w:{2:2,4:1.6},p:{4:.75},k:{2:['ガチャ確率','福袋','聖晶石'],4:['シナリオ','宝具演出','新サーヴァント']},ev:[['7/30','周年イベント',5,2,.2]]}),
+   L('学園アイドルマスター','学マス',16,{w:{2:1.6,4:1.8},p:{4:.8},k:{4:['ライブ演出','新曲','親愛度コミュ'],0:['育成バランス','レッスンのテンポ','評価の伸び']},ev:[['5/16','1周年企画',4,5,.4]]})
+  ]},
+  {n:'対戦・カジュアル',c:[
+   L('ポケポケ','ポケポケ',27,{w:{2:1.8,6:1.6},p:{6:-.35},k:{1:['カード収集','色違い','デッキ構築'],2:['パックの排出率','プレミアムパス','トレードの条件'],6:['先攻後攻の差','環境デッキ']},ev:[['6/26','新拡張パック',2.2,1,.2],['8/28','新拡張パック',2,1,.1],['7/29','トレード機能の改修',2.5,6,.3]]}),
+   L('モンスターストライク','モンスト',16,{w:{2:1.5,5:1.4},k:{2:['ガチャ排出','オーブ配布','確定演出']},ev:[['10/4','周年記念キャンペーン',4,2,.3]]})
+  ]}
+ ]},
+ {n:'PCゲーム',c:[
+  {n:'FPS・バトルロイヤル',c:[
+   L('VALORANT','ヴァロ',23,{w:{8:2.8,6:1.3},p:{8:.5},k:{0:['撃ち合いの感覚','エージェント性能'],6:['ランクの格差','チート対策','エージェント調整']},ev:[['6/21','国際大会',2.8,8,.2],['9/12','世界大会',3.5,8,.3]]}),
+   L('Apex Legends','Apex',17,{w:{6:2,3:1.8},p:{6:-.55,3:-.35},k:{6:['チーター対策','武器バランス','マッチの実力差']},ev:[['8/5','新シーズン開始',3,5,.1]]})
+  ]},
+  {n:'サンドボックス・インディー',c:[
+   L('Minecraft','マイクラ',17,{w:{7:2.2,1:1.5},p:{7:.7},k:{1:['建築','自動化装置','新バイオーム'],7:['マルチサーバー','親子プレイ','友達との拠点作り']},ev:[['6/17','無料アップデート',1.8,5,.3]]}),
+   L('Hollow Knight: Silksong','シルクソング',9,{rel:'9/4',w:{0:2,4:1.5},p:{0:.25,2:.6},k:{0:['ボスの難易度','移動アクション','ベンチの配置'],2:['価格設定','コスパ']},ev:[['8/21','発売日発表',9,5,.6]]})
+  ]}
+ ]}
+]};
+
+/* ========== データ生成 ========== */
+let seed=42;
+const R=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const pick=w=>{let r=R()*w.reduce((a,b)=>a+b,0);for(let i=0;i<w.length;i++){r-=w[i];if(r<0)return i}return w.length-1};
+const nodes=[],leaves=[];
+(function build(def,parent,depth){
+  const n={id:nodes.length,n:def.n,p:parent,d:depth,lo:leaves.length};nodes.push(n);
+  if(def.c)n.c=def.c.map(c=>build(c,n,depth+1));else{n.leaf=def;leaves.push(n)}
+  n.hi=leaves.length-1;return n;
+})(DEF,null,0);
+
+const posts=[],dayStart=[];
+const HOURS=[3,2,1,1,1,1,2,4,4,3,3,4,8,6,4,4,5,6,8,10,13,14,12,7];
+for(let d=0;d<DAYS;d++){
+  dayStart[d]=posts.length;
+  const dow=(d+4)%7;
+  leaves.forEach((ln,li)=>{
+    const c=ln.leaf, pre=c.rel!==null&&d<c.rel;
+    let f=1,extra=0,best=0,ev=null;
+    if(c.rel!==null) f=pre?.1+.25*Math.max(0,1-(c.rel-d)/14):.8+1.5*Math.exp(-(d-c.rel)/22);
+    for(const e of c.ev){const x=d-e.day;if(x>=0&&x<21){const v=e.m*Math.exp(-x/3.5);extra+=v;if(v>best){best=v;ev=e}}}
+    const n=Math.round(c.base*.85*f*(1+extra)*(dow%6===0?1.3:dow===5?1.12:1)*(.82+R()*.36));
+    for(let j=0;j<n;j++){
+      const isEv=ev&&R()<extra/(1+extra);
+      let t=isEv&&R()<.7?ev.t:pick(c.w);
+      if(pre&&R()<.7)t=[5,2,9,4][pick([4,2,2,2])];
+      const p=Math.max(-1,Math.min(1,c.p[t]+(isEv?ev.s:0)));
+      const i=pre?pick([8,10,4,15,40,0,23]):pick([Math.max(.02,.34+.34*p),.12+(p<0?.07:0),Math.max(.02,.19-.2*p),.09,.07+.05*Math.max(p,0),.015+.07*Math.max(-p,0),.19]);
+      const s=(i===0||i===4)?1:(i===2||i===5)?-1:i===1?(R()<.3?-1:0):i===3?(R()<.1?-1:0):(R()<.35?1:0);
+      const pw=[22,22,14,10,18,14];
+      if(t===7)pw[2]*=3; if(t===8)pw[3]*=4; if(t===3||t===6)pw[1]*=2; if(t===2)pw[5]*=1.8;
+      const lk=Math.min(30000,Math.floor(Math.pow(1-R(),-.85)*(isEv?5:3)));
+      posts.push({d,h:pick(HOURS),l:li,t,i,s,pe:pick(pw),lk,rt:Math.floor(lk*(.08+R()*.22)),
+        u:Math.floor(Math.pow(R(),1.4)*45000),k:c.kw[t][Math.floor(Math.pow(R(),1.3)*c.kw[t].length)],q:Math.floor(R()*997)});
+    }
+  });
+}
+dayStart[DAYS]=posts.length;
+
+const TPL=[
+ ['{g}の{k}、想像以上に良くて時間が溶けた','{k}が最高すぎる。{g}やっててよかった','{g}は{k}の作り込みがすごい…感動した'],
+ ['{g}の{k}、もう少し改善してほしいな','次のアプデで{k}に手を入れてくれたら嬉しい #{g}','{k}の選択肢が増えたら{g}もっと遊ぶのに'],
+ ['{g}の{k}だけは正直キツい…','{k}、さすがにストレス溜まる。なんとかならん？ #{g}','{g}は楽しいけど{k}にはモヤモヤする'],
+ ['{g}の{k}ってみんなどうしてる？','{k}まわりがよく分からん。{g}詳しい人教えて','{g}始めたんだけど{k}のコツある？'],
+ ['{k}の話を見てたら{g}めっちゃやりたくなってきた','週末は{g}の{k}を遊び倒す予定！','{k}が気になるから{g}買おうと思う'],
+ ['{k}が変わらないなら{g}はしばらく休むかも','最近{g}起動してない。{k}がしんどくて…','{k}で心折れた。{g}一旦お休みします'],
+ ['今日の{g}は{k}の話で盛り上がった','{g}の{k}まとめを見てる','{k}の様子を撮ったのでシェア #{g}']];
+const text=r=>TPL[r.i][r.q%3].replace('{g}',leaves[r.l].leaf.s).replace('{g}',leaves[r.l].leaf.s).replace('{k}',r.k);
+
+/* ========== 状態と集計 ========== */
+const S={node:0,from:0,to:DAYS-1,topic:null,intent:null,sent:null,kw:null,pe:null,gran:'week',stack:'child',sort:'eng',metric:'nss'};
+function get(a=S.from,b=S.to,ignore=[],node=nodes[S.node]){
+  const out=[];
+  for(let x=dayStart[a],end=dayStart[b+1];x<end;x++){
+    const r=posts[x];
+    if(r.l<node.lo||r.l>node.hi)continue;
+    if(S.topic!==null&&r.t!==S.topic&&!ignore.includes('topic'))continue;
+    if(S.intent!==null&&r.i!==S.intent&&!ignore.includes('intent'))continue;
+    if(S.sent!==null&&r.s!==S.sent&&!ignore.includes('sent'))continue;
+    if(S.kw!==null&&r.k!==S.kw&&!ignore.includes('kw'))continue;
+    if(S.pe!==null&&r.pe!==S.pe&&!ignore.includes('pe'))continue;
+    out.push(r);
+  }
+  return out;
+}
+function windows(){
+  const len=S.to-S.from+1;
+  if(S.from-len>=0)return{c:[S.from,S.to],p:[S.from-len,S.from-1],label:'前の同期間比'};
+  const h=Math.floor(len/2);
+  if(!h)return null;
+  return{c:[S.to-h+1,S.to],p:[S.from,S.from+h-1],label:'期間内の後半vs前半'};
+}
+function stat(a){
+  let pos=0,neg=0,eng=0;
+  for(const r of a){if(r.s>0)pos++;else if(r.s<0)neg++;eng+=r.lk+r.rt}
+  const n=a.length;
+  return{n,pos,neg,neu:n-pos-neg,eng,pr:n?pos/n*100:0,nr:n?neg/n*100:0,nss:n?(pos-neg)/n*100:0};
+}
+const group=(a,fn,len)=>{const g=Array.from({length:len},()=>[]);for(const r of a){const i=fn(r);if(i>=0)g[i].push(r)}return g};
+function kwStats(a){
+  const m=new Map();
+  for(const r of a){let o=m.get(r.k);if(!o)m.set(r.k,o={k:r.k,n:0,pos:0,neg:0});o.n++;if(r.s>0)o.pos++;if(r.s<0)o.neg++}
+  return [...m.values()].sort((x,y)=>y.n-x.n);
+}
+const top=a=>kwStats(a)[0]?.k||'—';
+const num=n=>n>=10000?(n/10000).toFixed(1)+'万':n.toLocaleString();
+const sign=(v,u='%')=>`<span class="${v>=0?'up':'down'}">${v>=0?'▲':'▼'}${Math.abs(v).toFixed(1)}${u}</span>`;
+const rate=(a,b)=>b?sign((a-b)/b*100):'<span class="hint">—</span>';
+const heatCol=v=>v>=0?`rgba(34,160,107,${.08+Math.min(v,75)/100})`:`rgba(229,72,77,${.08+Math.min(-v,75)/100})`;
+const sbar=(s,width=100)=>`<div class="bar" style="width:${width}%" data-tip="ポジ ${s.pr.toFixed(0)}% / ネガ ${s.nr.toFixed(0)}%"><i style="width:${s.pr}%;background:#22a06b"></i><i style="width:${100-s.pr-s.nr}%;background:#c5ccd8"></i><i style="width:${s.nr}%;background:#e5484d"></i></div>`;
+const act=(a,v)=>`data-act="${a}" data-v="${v}"`;
+const btns=(key,opts)=>'<span>'+opts.map(([v,l])=>`<button class="${S[key]===v?'on':''}" ${act(key,v)}>${l}</button>`).join(' ')+'</span>';
+const legend=a=>'<div class="legend">'+a.map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')+'</div>';
+const $=id=>document.getElementById(id);
+const compareNode=()=>{const n=nodes[S.node];return n.c?n:n.p};
+const childIndex=cn=>r=>cn.c.findIndex(c=>r.l>=c.lo&&r.l<=c.hi);
+
+/* ========== 描画 ========== */
+function header(){
+  const p=[[184,'全期間(6ヶ月)'],[90,'直近90日'],[30,'直近30日'],[7,'直近7日']];
+  $('period').innerHTML=p.map(([n,l])=>`<button class="${S.to===DAYS-1&&S.from===DAYS-n?'on':''}" ${act('period',n)}>${l}</button>`).join(' ')+` &nbsp;📅 ${fd(S.from)}〜${fd(S.to)} &nbsp;<button ${act('reset','')}>条件リセット</button>`;
+  const cnt=Array(leaves.length).fill(0);
+  for(let x=dayStart[S.from];x<dayStart[S.to+1];x++)cnt[posts[x].l]++;
+  const cur=nodes[S.node],open=new Set();
+  for(let n=cur;n;n=n.p)open.add(n.id);
+  const tree=n=>`<div class="tn ${n.id===S.node?'on':''}" style="padding-left:${6+n.d*12}px" ${act('node',n.id)}><span>${n.c?(open.has(n.id)?'▾ ':'▸ '):'・'}${n.n}</span><small>${num(cnt.slice(n.lo,n.hi+1).reduce((a,b)=>a+b,0))}</small></div>`+(n.c&&open.has(n.id)?n.c.map(tree).join(''):'');
+  $('tree').innerHTML=tree(nodes[0]);
+  const path=[];for(let n=cur;n;n=n.p)path.unshift(n);
+  const levels=['業界全体','カテゴリ','プラットフォーム/ジャンル','タイトル','モード・機能'];
+  const level=!cur.c&&cur.d===3?'タイトル':levels[cur.d];
+  const f=[];
+  if(S.topic!==null)f.push(['topic','トピック: '+TOPICS[S.topic]]);
+  if(S.intent!==null)f.push(['intent','種別: '+INTENTS[S.intent]]);
+  if(S.sent!==null)f.push(['sent','感情: '+SENT[S.sent][0]]);
+  if(S.kw!==null)f.push(['kw','ワード: '+S.kw]);
+  if(S.pe!==null)f.push(['pe','ユーザー層: '+PERSONAS[S.pe]]);
+  $('head').innerHTML=`<div class="crumb">${path.map(n=>`<span ${act('node',n.id)}>${n.n}</span>`).join(' › ')}</div>
+   <h2>${cur.n} <span class="tag" style="font-size:11px">${level}</span></h2>
+   <div class="chips">${cur.c?'<span class="hint">深掘り →</span>'+cur.c.map(c=>`<button ${act('node',c.id)}>${c.n}</button>`).join(''):''}</div>
+   <div class="chips">${f.map(([k,l])=>`<button class="chip" ${act('clear',k)}>${l} ✕</button>`).join('')}</div>`;
+}
+function kpis(all,w,c,p){
+  const s=stat(all),a=stat(c),b=stat(p),users=x=>new Set(x.map(r=>r.u)).size;
+  const items=[['発話量',num(s.n),rate(a.n,b.n)],['投稿ユーザー数',num(users(all)),rate(users(c),users(p))],
+   ['エンゲージメント',num(s.eng),rate(a.eng,b.eng)],['ポジティブ率',s.pr.toFixed(1)+'%',b.n?sign(a.pr-b.pr,'pt'):'—'],
+   ['ネガティブ率',s.nr.toFixed(1)+'%',b.n?`<span class="${a.nr<=b.nr?'up':'down'}">${a.nr>=b.nr?'▲':'▼'}${Math.abs(a.nr-b.nr).toFixed(1)}pt</span>`:'—'],
+   ['ネット感情値 (ポジ−ネガ)',s.nss.toFixed(1),b.n?sign(a.nss-b.nss,'pt'):'—']];
+  $('kpis').innerHTML=items.map(([l,v,d])=>`<div class="kpi">${l}<b>${v}</b>${d} <span class="hint">${w?w.label:''}</span></div>`).join('');
+}
+const events=()=>leaves.slice(nodes[S.node].lo,nodes[S.node].hi+1).flatMap(l=>l.leaf.ev.map(e=>({...e,score:e.m*l.leaf.base}))).filter(e=>e.day>=S.from&&e.day<=S.to);
+function insights(all,w,c,p){
+  if(!all.length){$('insights').innerHTML='該当する発話がありません。条件を変えてください。';return}
+  const n=nodes[S.node],daily=Array(DAYS).fill(0);
+  all.forEach(r=>daily[r.d]++);
+  const peak=daily.indexOf(Math.max(...daily)),avg=all.length/(S.to-S.from+1);
+  const near=events().filter(e=>peak-e.day>=0&&peak-e.day<=3).sort((a,b)=>b.score-a.score)[0];
+  const out=[['📈 発話量のピーク',`<b>${fd(peak)}：${num(daily[peak])}件（期間平均の${(daily[peak]/avg).toFixed(1)}倍）</b>${near?`主な要因候補：${near.g}「${near.name}」`:'紐づくイベントはなく、自然発生的な変動'}`,act('bucket',peak+','+peak),'#4f6df5']];
+  const byT=group(all,r=>r.t,10),sT=byT.map(stat);
+  if(w&&c.length&&p.length){
+    const delta=TOPICS.map((_,i)=>(c.filter(r=>r.t===i).length/c.length-p.filter(r=>r.t===i).length/p.length)*100);
+    const i=delta.indexOf(Math.max(...delta));
+    out.push(['🔥 構成比が伸びたトピック',`<b>${TOPICS[i]}（+${delta[i].toFixed(1)}pt）</b>中心ワードは「${top(c.filter(r=>r.t===i))}」`,act('topic',i),'#f59e42']);
+  }
+  const ni=sT.reduce((m,s,i)=>s.neg>sT[m].neg?i:m,0),negs=byT[ni].filter(r=>r.s<0);
+  if(negs.length){
+    let where='';
+    if(n.c){const g=group(negs,childIndex(n),n.c.length).map(x=>x.length),j=g.indexOf(Math.max(...g));where=`<br>ネガの${(g[j]/negs.length*100).toFixed(0)}%は「${n.c[j].n}」由来`}
+    out.push(['⚠️ 最大の課題',`<b>${TOPICS[ni]}（ネガ率 ${sT[ni].nr.toFixed(0)}%）</b>不満の中心は「${top(negs)}」${where}`,act('topic',ni),'#e5484d']);
+  }
+  const pi=sT.reduce((m,s,i)=>s.pos-s.neg>sT[m].pos-sT[m].neg?i:m,0);
+  if(sT[pi].pos)out.push(['💚 支持されている点',`<b>${TOPICS[pi]}（ポジ率 ${sT[pi].pr.toFixed(0)}%）</b>「${top(byT[pi].filter(r=>r.s>0))}」が好意的に語られている`,act('topic',pi),'#22a06b']);
+  const req=all.filter(r=>r.i===1);
+  if(req.length){const k=kwStats(req)[0];out.push(['🙋 最も多い要望',`<b>「${k.k}」の改善・拡充（${k.n}件）</b>要望は全体の${(req.length/all.length*100).toFixed(1)}%`,`data-act="kwi" data-v="1|${k.k}"`,'#8b6cf0'])}
+  if(negs.length)out.push(['👉 打ち手の仮説',`<b>${ACTIONS[ni]}</b>「${TOPICS[ni]}」の不満を起点にした案。原文の確認が必要`,act('topic',ni),'#14a8c4']);
+  $('insights').innerHTML=out.map(([t,b,a,col])=>`<div class="in" style="border-left-color:${col}" ${a}><span class="hint">${t}</span>${b.replace('<b>','<b style="display:block">')}</div>`).join('');
+}
+function timeline(all){
+  const n=nodes[S.node];
+  const series=S.stack==='sent'?[1,0,-1].map(v=>[SENT[v][0],SENT[v][1],r=>r.s===v])
+   :S.stack==='intent'?INTENTS.map((x,i)=>[x,COL[i],r=>r.i===i])
+   :n.c?n.c.map((c,i)=>[c.n,COL[i],r=>r.l>=c.lo&&r.l<=c.hi])
+   :TOPICS.map((x,i)=>[x,COL[i],r=>r.t===i]);
+  const B=[],bi=[];
+  for(let d=S.from;d<=S.to;d++){
+    const month=new Date(2025,4,1+d).getDate()===1;
+    if(!B.length||S.gran==='day'||(S.gran==='week'&&(d-S.from)%7===0)||(S.gran==='month'&&month))B.push({a:d,b:d,v:series.map(()=>0)});
+    B[B.length-1].b=d;bi[d]=B.length-1;
+  }
+  for(const r of all){const j=series.findIndex(s=>s[2](r));B[bi[r.d]].v[j]++}
+  const W=1000,H=270,x0=48,y0=28,ph=215,max=Math.max(1,...B.map(b=>b.v.reduce((a,c)=>a+c,0)))*1.08,bw=(W-x0-8)/B.length;
+  let g='';
+  for(let i=0;i<=4;i++){const y=y0+ph-ph*i/4;g+=`<line x1="${x0}" x2="${W}" y1="${y}" y2="${y}" stroke="#eceef4"/><text x="${x0-6}" y="${y+4}" text-anchor="end">${num(Math.round(max*i/4))}</text>`}
+  const step=Math.ceil(B.length/14);
+  B.forEach((b,i)=>{
+    const x=x0+i*bw;let y=y0+ph;
+    b.v.forEach((v,j)=>{const h=v/max*ph;y-=h;g+=`<rect x="${x+bw*.1}" y="${y}" width="${Math.min(bw*.8,120)}" height="${h}" fill="${series[j][1]}"/>`});
+    if(i%step===0)g+=`<text x="${x+Math.min(bw,150)/2}" y="${H-10}" text-anchor="middle">${fd(b.a)}</text>`;
+    const tip=`${fd(b.a)}${b.b>b.a?'〜'+fd(b.b):''}  計${b.v.reduce((a,c)=>a+c,0).toLocaleString()}件\n`+series.map((s,j)=>`${s[0]}: ${b.v[j].toLocaleString()}`).join('\n');
+    g+=`<rect x="${x}" y="${y0}" width="${bw}" height="${ph}" fill="transparent" data-tip="${tip}" ${act('bucket',b.a+','+b.b)}/>`;
+  });
+  const ev=events().sort((a,b)=>b.score-a.score).slice(0,7).sort((a,b)=>a.day-b.day);
+  let lastX=-99,row=0;
+  ev.forEach((e,i)=>{
+    const x=x0+(bi[e.day]+.5)*bw;row=x-lastX<20?1-row:0;lastX=x;
+    const cy=10+row*16;
+    g+=`<line x1="${x}" x2="${x}" y1="${cy+8}" y2="${y0+ph}" stroke="#111827" stroke-dasharray="3 3" opacity=".35" pointer-events="none"/><g data-tip="${fd(e.day)} ${e.g}\n${e.name}" ${act('bucket',e.day+','+Math.min(S.to,e.day+6))}><circle cx="${x}" cy="${cy}" r="8" fill="#111827"/><text x="${x}" y="${cy+4}" text-anchor="middle" style="fill:#fff">${i+1}</text></g>`;
+  });
+  $('timeline').innerHTML=`<h3><span>発話量の推移 <span class="hint">棒や番号をクリックすると期間を拡大</span></span><span>${btns('gran',[['day','日'],['week','週'],['month','月']])} &nbsp;${btns('stack',[['child',n.c?'下位カテゴリ別':'トピック別'],['sent','感情別'],['intent','発話種別']])}</span></h3><svg viewBox="0 0 ${W} ${H}">${g}</svg>${legend(series)}<div class="legend">${ev.map((e,i)=>`<span ${act('bucket',e.day+','+Math.min(S.to,e.day+6))}>${'①②③④⑤⑥⑦'[i]} ${fd(e.day)} ${e.g}｜${e.name}</span>`).join('')}</div>`;
+}
+function spark(a){
+  const bins=Array(Math.ceil((S.to-S.from+1)/7)).fill(0);
+  a.forEach(r=>bins[Math.floor((r.d-S.from)/7)]++);
+  const m=Math.max(1,...bins),len=Math.max(1,bins.length-1);
+  return `<svg viewBox="0 0 70 22" style="width:70px;display:inline-block"><polyline fill="none" stroke="#4f6df5" stroke-width="1.5" points="${bins.map((v,i)=>`${i/len*68+1},${20-v/m*18}`).join(' ')}"/></svg>`;
+}
+function childrenAndMatrix(w){
+  const cn=compareNode(),k=cn.c.length,idx=childIndex(cn);
+  const all=group(get(S.from,S.to,[],cn),idx,k);
+  const c=w?group(get(...w.c,[],cn),idx,k):[],p=w?group(get(...w.p,[],cn),idx,k):[];
+  const total=all.reduce((a,x)=>a+x.length,0)||1;
+  $('children').innerHTML=`<h3>${nodes[S.node].c?'下位カテゴリ比較':'同じ階層との比較'} <span class="hint">行クリックで深掘り</span></h3><table><tr><th>名称</th><th>発話量</th><th>シェア</th><th>増減</th><th>感情値</th><th>週次推移</th></tr>${cn.c.map((ch,i)=>{const s=stat(all[i]);return `<tr class="${ch.id===S.node?'on':''}" ${act('node',ch.id)}><td>${ch.n}${sbar(s)}</td><td>${num(s.n)}</td><td>${(s.n/total*100).toFixed(1)}%</td><td>${w?rate(c[i].length,p[i].length):'—'}</td><td style="background:${heatCol(s.nss)}">${s.nss.toFixed(0)}</td><td>${spark(all[i])}</td></tr>`}).join('')}</table>`;
+  const rows=cn.c.map((ch,i)=>{const g=group(all[i],r=>r.t,10);return `<tr><th style="text-align:left;min-width:100px">${ch.n}</th>${g.map((a,t)=>{const s=stat(a),share=all[i].length?s.n/all[i].length*100:0,v=S.metric==='nss'?s.nss:share;return s.n<5?'<td>–</td>':`<td style="background:${S.metric==='nss'?heatCol(v):`rgba(79,109,245,${Math.min(.85,v/35)})`}" data-tip="${ch.n} × ${TOPICS[t]}\n${s.n}件 / 構成比${share.toFixed(1)}% / 感情値${s.nss.toFixed(0)}" data-act="cell" data-v="${ch.id},${t}">${v.toFixed(0)}</td>`}).join('')}</tr>`}).join('');
+  $('matrix').innerHTML=`<h3>カテゴリ × トピック ${btns('metric',[['nss','感情値'],['share','構成比%']])}</h3><div class="mx"><table><tr><th></th>${TOPICS.map(t=>`<th>${t}</th>`).join('')}</tr>${rows}</table></div><p class="hint" style="margin-top:8px">緑＝好意的、赤＝不満が優勢。セルをクリックすると対象×トピックに絞り込みます。</p>`;
+}
+function topicViews(w){
+  const all=get(S.from,S.to,['topic']),c=w?get(...w.c,['topic']):[],p=w?get(...w.p,['topic']):[];
+  const g=group(all,r=>r.t,10);
+  const T=TOPICS.map((name,i)=>({i,name,...stat(g[i]),share:all.length?g[i].length/all.length*100:0,
+    delta:c.length&&p.length?(c.filter(r=>r.t===i).length/c.length-p.filter(r=>r.t===i).length/p.length)*100:0}));
+  const max=Math.max(1,...T.map(t=>t.n));
+  $('topics').innerHTML=`<h3>発話トピック <span class="hint">帯＝件数と感情内訳</span></h3><table><tr><th style="width:55%">トピック</th><th>件数</th><th>構成比</th><th>構成比変化</th></tr>${[...T].sort((a,b)=>b.n-a.n).map(t=>`<tr class="${S.topic===t.i?'on':''}" ${act('topic',t.i)}><td>${t.name}${sbar(t,t.n/max*100)}</td><td>${num(t.n)}</td><td>${t.share.toFixed(1)}%</td><td>${sign(t.delta,'pt')}</td></tr>`).join('')}</table>`;
+  const W=500,H=320,mx=Math.max(1,...T.map(t=>t.share))*1.2,my=Math.max(1,...T.map(t=>Math.abs(t.delta)))*1.25,me=Math.max(1,...T.map(t=>t.eng));
+  let s=`<line x1="30" x2="${W}" y1="${H/2}" y2="${H/2}" stroke="#c5ccd8"/><line x1="${30+(W-60)*10/mx}" x2="${30+(W-60)*10/mx}" y1="0" y2="${H-18}" stroke="#c5ccd8" stroke-dasharray="4 4"/><text x="34" y="14">↑ 急浮上</text><text x="${W-4}" y="14" text-anchor="end">主要かつ拡大 ↗</text><text x="34" y="${H-24}">↓ 縮小</text><text x="${W}" y="${H-4}" text-anchor="end">構成比 →（点線=10%）</text>`;
+  T.filter(t=>t.n).forEach(t=>{
+    const x=30+(W-60)*t.share/mx,y=H/2-t.delta/my*(H/2-30),r=6+Math.sqrt(t.eng/me)*18;
+    s+=`<g data-tip="${t.name}\n構成比 ${t.share.toFixed(1)}% / 変化 ${t.delta.toFixed(1)}pt\n感情値 ${t.nss.toFixed(0)} / EG ${num(t.eng)}" ${act('topic',t.i)}><circle cx="${x}" cy="${y}" r="${r}" fill="${t.nss>15?'#22a06b':t.nss<-5?'#e5484d':'#8a94a6'}" opacity="${S.topic===null||S.topic===t.i?.55:.15}"/><text x="${x}" y="${y-r-3}" text-anchor="middle" style="fill:#1d2433">${t.name.split('・')[0]}</text></g>`;
+  });
+  $('bubble').innerHTML=`<h3>トピックマップ <span class="hint">円の大きさ＝エンゲージメント、色＝感情</span></h3><svg viewBox="0 0 ${W} ${H}">${s}</svg>`;
+}
+function intentsAndWords(w){
+  const base=get(S.from,S.to,['intent','kw']),g=group(base,r=>r.i,7),max=Math.max(1,...g.map(x=>x.length));
+  const rank=(i,title)=>`<div><b>${title}ワード TOP5</b><table>${kwStats(g[i]).slice(0,5).map((k,j)=>`<tr data-act="kwi" data-v="${i}|${k.k}"><td>${j+1}. ${k.k}</td><td>${k.n}</td></tr>`).join('')}</table></div>`;
+  $('intents').innerHTML=`<h3>インサイト分類（発話の意図） <span class="hint">クリックで絞り込み</span></h3><table>${INTENTS.map((n,i)=>`<tr class="${S.intent===i?'on':''}" ${act('intent',i)}><td style="width:32%">${n}</td><td style="width:50%"><div class="bar" style="width:${g[i].length/max*100}%;background:${COL[i]}"></div></td><td>${num(g[i].length)}</td><td>${(g[i].length/(base.length||1)*100).toFixed(1)}%</td></tr>`).join('')}</table><div class="g2" style="margin-top:12px">${rank(1,'要望')}${rank(2,'不満')}</div>`;
+  const list=kwStats(get(S.from,S.to,['kw'])).slice(0,30),m=list[0]?.n||1;
+  const cloud=[...list].sort((a,b)=>a.k.localeCompare(b.k,'ja')).map(k=>{const v=(k.pos-k.neg)/k.n;return `<span style="font-size:${11+Math.sqrt(k.n/m)*17}px;color:${v>.15?'#16845a':v<-.05?'#d13438':'#697289'};${S.kw===k.k?'text-decoration:underline':''}" data-tip="${k.n}件 / ポジ${k.pos} ネガ${k.neg}" ${act('kw',k.k)}>${k.k}</span>`}).join('');
+  let rise='';
+  if(w){
+    const prev=new Map(kwStats(get(...w.p,['kw'])).map(k=>[k.k,k.n]));
+    rise=kwStats(get(...w.c,['kw'])).filter(k=>k.n>=5).map(k=>({...k,x:(k.n+3)/((prev.get(k.k)||0)+3),b:prev.get(k.k)||0})).sort((a,b)=>b.x-a.x).slice(0,5)
+      .map(k=>`<tr ${act('kw',k.k)}><td>${k.k}</td><td>${k.b} → ${k.n}</td><td class="${k.x>=1?'up':'down'}">×${k.x.toFixed(1)}</td></tr>`).join('');
+  }
+  $('words').innerHTML=`<h3>頻出ワード <span class="hint">緑＝ポジ寄り / 赤＝ネガ寄り</span></h3><div class="cloud">${cloud}</div><b>急上昇ワード</b> <span class="hint">${w?w.label:''}</span><table>${rise||'<tr><td>比較できるデータがありません</td></tr>'}</table>`;
+}
+function personaAndHeat(all){
+  const base=get(S.from,S.to,['pe']),g=group(base,r=>r.pe,6);
+  $('persona').innerHTML=`<h3>ユーザー層別の傾向 <span class="hint">プロフィール推定を想定</span></h3><table><tr><th style="width:30%">ユーザー層</th><th>構成比</th><th>感情値</th><th>主な話題</th></tr>${PERSONAS.map((n,i)=>{const s=stat(g[i]),t=group(g[i],r=>r.t,10).map(x=>x.length);return `<tr class="${S.pe===i?'on':''}" ${act('pe',i)}><td>${n}${sbar(s)}</td><td>${(s.n/(base.length||1)*100).toFixed(1)}%</td><td style="background:${heatCol(s.nss)}">${s.nss.toFixed(0)}</td><td>${s.n?TOPICS[t.indexOf(Math.max(...t))]:'—'}</td></tr>`}).join('')}</table>`;
+  const m=Array.from({length:7},()=>Array(24).fill(0));
+  all.forEach(r=>m[(r.d+4)%7][r.h]++);
+  const max=Math.max(1,...m.flat());
+  let s='';
+  [1,2,3,4,5,6,0].forEach((d,y)=>{
+    const name='日月火水木金土'[d];
+    s+=`<text x="4" y="${y*24+16}">${name}</text>`;
+    m[d].forEach((v,h)=>s+=`<rect x="${22+h*20}" y="${y*24+2}" width="18" height="22" rx="3" fill="#4f6df5" opacity="${.06+v/max*.94}" data-tip="${name}曜 ${h}時台: ${v}件"/>`);
+  });
+  for(let h=0;h<24;h+=3)s+=`<text x="${31+h*20}" y="186" text-anchor="middle">${h}時</text>`;
+  $('heat').innerHTML=`<h3>曜日 × 時間帯 <span class="hint">投稿・施策のタイミング検討に</span></h3><svg viewBox="0 0 505 192">${s}</svg>`;
+}
+function postList(all){
+  const sorted=[...all].sort((a,b)=>S.sort==='eng'?b.lk-a.lk:b.d-a.d||b.h-a.h),seen=new Set(),out=[];
+  for(const r of sorted){const t=text(r);if(seen.has(t))continue;seen.add(t);out.push([r,t]);if(out.length===10)break}
+  $('posts').innerHTML=`<h3><span>代表的な投稿（生声） <span class="hint">架空の投稿文</span></span>${btns('sort',[['eng','反応が多い順'],['new','新しい順']])}</h3><div class="g2">${out.map(([r,t])=>`<div class="post" style="border-left-color:${SENT[r.s][1]}"><div class="meta"><span>@user_${String(r.u).padStart(5,'0')}</span><span>${fd(r.d)} ${r.h}時</span><span>${PERSONAS[r.pe]}</span></div><div>${t}</div><div class="meta"><span class="tag">${leaves[r.l].n}</span><span class="tag">${TOPICS[r.t]}</span><span class="tag">${INTENTS[r.i]}</span><span>♡ ${num(r.lk)}　⟲ ${num(r.rt)}</span></div></div>`).join('')||'該当なし'}</div>`;
+}
+function render(){
+  const w=windows(),all=get(),c=w?get(...w.c):[],p=w?get(...w.p):[];
+  header();kpis(all,w,c,p);insights(all,w,c,p);timeline(all);
+  childrenAndMatrix(w);topicViews(w);intentsAndWords(w);personaAndHeat(all);postList(all);
+}
+
+/* ========== 操作 ========== */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;
+  const a=el.dataset.act,v=el.dataset.v,toggle=(k,x)=>S[k]=S[k]===x?null:x;
+  if(a==='node'){S.node=+v;S.kw=null}
+  else if(a==='cell'){const [n,t]=v.split(',').map(Number);S.node=n;S.topic=t;S.kw=null}
+  else if(a==='period'){S.from=DAYS-v;S.to=DAYS-1;S.gran=v<=30?'day':'week'}
+  else if(a==='bucket'){[S.from,S.to]=v.split(',').map(Number);S.gran='day'}
+  else if(a==='topic'||a==='intent'||a==='pe')toggle(a,+v);
+  else if(a==='kw')toggle('kw',v);
+  else if(a==='kwi'){const [i,k]=v.split('|');S.intent=+i;S.kw=k}
+  else if(a==='clear')S[v]=null;
+  else if(a==='reset')Object.assign(S,{from:0,to:DAYS-1,topic:null,intent:null,sent:null,kw:null,pe:null,gran:'week'});
+  else S[a]=v;
+  $('tip').style.display='none';
+  render();
+});
+document.addEventListener('mousemove',e=>{
+  const el=e.target.closest('[data-tip]'),t=$('tip');
+  if(!el){t.style.display='none';return}
+  t.textContent=el.dataset.tip.replace(/\\n/g,'\n');t.style.display='block';
+  t.style.left=Math.min(e.clientX+12,innerWidth-t.offsetWidth-8)+'px';
+  t.style.top=Math.min(e.clientY+12,innerHeight-t.offsetHeight-8)+'px';
+});
+render();
+</script>
+</body>
+</html>
+```
+
+## 分析の流れの例
+1. **ゲーム全体**で、発話量のピークとカテゴリごとの構成を確認します。
+2. 左のツリーや「深掘り」ボタンで、**マリオカート ワールド**まで降ります。
+3. 「カテゴリ × トピック」で赤いセルを探します（例：オンライン対戦 × 通信）。
+4. セル、急上昇ワード、要望ワードをクリックして、**生の投稿**まで確認します。
+
+## 実データ化する場合の検討点
+| 項目 | 内容 |
+|---|---|
+| 収集 | X APIやSNS分析ツールで取得します。利用規約と取得上限の確認が必要です。 |
+| 分類 | トピック、感情、意図、階層への紐づけをLLMで判定し、サンプルを人手で確認して精度を測ります。 |
+| 階層管理 | タイトル名の略称や表記揺れ（「マリカ」「マリカワ」など）を辞書で管理します。 |
+| ノイズ除去 | bot、懸賞、宣伝投稿を除外します。 |
+| インサイト | このモックはルールベースの定型文です。実運用ではLLM要約に置き換え、根拠の投稿を併せて表示すると信頼性が上がります。 |
+| ユーザー層 | 推定精度に限界があるため、参考値として扱います。 |
